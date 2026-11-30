@@ -2,9 +2,15 @@ import asyncio
 
 import click
 import discord
+from redis.asyncio import Redis
 
 from moderator.enums import ModeratorPlatform
 from config import (
+    REDIS_DB,
+    REDIS_HOST,
+    REDIS_PASSWORD,
+    REDIS_PORT,
+    REDIS_USERNAME,
     TWITCH_BOT_ID,
     TWITCH_BOT_REFRESH_TOKEN,
     TWITCH_BOT_TOKEN,
@@ -20,6 +26,7 @@ from moderator.service.manager import ModeratorManagerService
 from moderator.service.moderator import ModeratorService
 from moderator.service.worker import ModeratorWorkerService
 from moderator.worker.monitor import ModeratorWorkerMonitor
+from moderator.worker.status import DiscordWorkerStatusReporter
 from moderator.worker.worker import ModeratorWorker
 
 PLATFORM_CHOICES = click.Choice(
@@ -41,8 +48,13 @@ def moderator():
     "--platform", type=PLATFORM_CHOICES, default=ModeratorPlatform.DISCORD.value
 )
 @click.option("--heartbeat-interval", type=click.IntRange(min=1), default=5)
-def worker(id, capacity, host, port, platform, heartbeat_interval):
+@click.option("--status-interval", type=click.IntRange(min=1), default=5)
+def worker(
+    id, capacity, host, port, platform, heartbeat_interval, status_interval
+):
     platform = ModeratorPlatform(platform)
+    redis_client: Redis | None = None
+    status_reporter: DiscordWorkerStatusReporter | None = None
     event_publisher = AIOKafkaEventPublisher()
     moderator_service = ModeratorService(event_publisher)
     registry = ModeratorRegistry()
@@ -77,7 +89,7 @@ def worker(id, capacity, host, port, platform, heartbeat_interval):
     elif platform == ModeratorPlatform.DISCORD:
         intents = discord.Intents.default()
         intents.message_content = True
-        discord_client = discord.Client(intents=intents)
+        discord_client = discord.AutoShardedClient(intents=intents)
         ingestion_pipeline = DiscordIngestionPipeline(
             client=discord_client,
             moderator_service=moderator_service,
@@ -85,6 +97,19 @@ def worker(id, capacity, host, port, platform, heartbeat_interval):
             moderator_manager_service=moderator_manager_service,
             registry=registry,
             event_publisher=event_publisher,
+        )
+        redis_client = Redis(
+            host=REDIS_HOST,
+            port=REDIS_PORT,
+            username=REDIS_USERNAME or None,
+            password=REDIS_PASSWORD or None,
+            db=REDIS_DB,
+        )
+        status_reporter = DiscordWorkerStatusReporter(
+            client=discord_client,
+            interval=status_interval,
+            redis_client=redis_client,
+            worker_id=id,
         )
     else:
         raise click.ClickException(f"Unsupported platform: {platform.value}")
@@ -102,19 +127,26 @@ def worker(id, capacity, host, port, platform, heartbeat_interval):
     )
 
     async def _func():
-        async with asyncio.TaskGroup() as tg:
-            tg.create_task(worker.run())
+        try:
+            async with asyncio.TaskGroup() as tg:
+                tg.create_task(worker.run())
 
-            for _ in range(5):
-                if worker.is_ready:
-                    break
-                await asyncio.sleep(2)
+                for _ in range(5):
+                    if worker.is_ready:
+                        break
+                    await asyncio.sleep(2)
 
-            if not worker.is_ready:
-                raise Exception("Worker failed to ready")
+                if not worker.is_ready:
+                    raise Exception("Worker failed to ready")
 
-            ingestion_pipeline.set_worker_id(worker.id)
-            tg.create_task(ingestion_pipeline.run())
+                ingestion_pipeline.set_worker_id(worker.id)
+                tg.create_task(ingestion_pipeline.run())
+
+                if status_reporter is not None:
+                    tg.create_task(status_reporter.run())
+        finally:
+            if redis_client is not None:
+                await redis_client.aclose()
 
     asyncio.run(_func())
 

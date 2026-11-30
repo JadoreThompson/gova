@@ -86,13 +86,18 @@ class DiscordIngestionPipeline(IngestionPipeline):
             Retrieve moderator from registry, if missing create it.
             Modertor processes message
             """
+            print([guild.id for guild in self._client.guilds])
             guild = message.guild
             if guild is None:
                 return
 
-            moderator = self._registry.get_by_platform_community(
-                self._platform, str(guild.id)
-            )
+            try:
+                moderator = self._registry.get_by_platform_community(
+                    self._platform, str(guild.id)
+                )
+            except ValueError:
+                self._moderator_manager_service.create_discord(guild.id,)
+
             await moderator.process_message(message)
 
     def _ensure_worker_id(self):

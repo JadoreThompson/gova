@@ -41,6 +41,9 @@ REDIS_PORT = int(os.environ["REDIS_PORT"])
 REDIS_USERNAME = os.environ["REDIS_USERNAME"]
 REDIS_PASSWORD = os.environ["REDIS_PASSWORD"]
 REDIS_DB = int(os.environ["REDIS_DB"])
+REDIS_DISCORD_WORKER_KEY_PREFIX = os.environ.get(
+    "REDIS_DISCORD_WORKER_KEY_PREFIX", "discord-workers:"
+)
 
 
 # LLM

@@ -15,7 +15,7 @@ from user.router import router as user_router
 app = FastAPI(title="Gova API")
 
 # Middlewares
-# app.add_middleware(ExceptionHandlerMiddleware)
+app.add_middleware(ExceptionHandlerMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=APP_ALLOWED_ORIGINS,
