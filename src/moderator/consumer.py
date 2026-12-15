@@ -5,10 +5,17 @@ from aiokafka import AIOKafkaConsumer, ConsumerRecord
 from pydantic import ValidationError
 
 from config import KAFKA_CHANNEL_MESSAGES_GROUP_ID, KAFKA_CHANNEL_MESSAGES_TOPIC
+from core.db.session import get_db_session
 from event.kafka import AIOKafkaConsumerFactory
+from event.publisher import EventPublisher
 from moderator.adapter.base import PlatformAdapter
+from moderator.base import BaseModeratorService
+from moderator.conversation.manager import ConversationManager
 from moderator.enums import ModeratorPlatform
 from moderator.registry import ModeratorRegistry
+from moderator.schema import ModeratorResponse
+from moderator.service.discord import DiscordModeratorService
+from moderator.service.moderator import ModeratorService
 from moderator.service.schema import ChannelMessage
 
 
@@ -22,6 +29,8 @@ class ChannelMessageConsumer:
         twitch_adapter: PlatformAdapter | None = None,
         kafka_consumer: AIOKafkaConsumer | None = None,
         *,
+        moderator_service: ModeratorService | None = None,
+        event_publisher: EventPublisher | None = None,
         topic: str = KAFKA_CHANNEL_MESSAGES_TOPIC,
         group_id: str = KAFKA_CHANNEL_MESSAGES_GROUP_ID,
         batch_size: int = 100,
@@ -36,6 +45,8 @@ class ChannelMessageConsumer:
         self._discord_adapter = discord_adapter
         self._twitch_adapter = twitch_adapter
         self._kafka_consumer = kafka_consumer
+        self._moderator_service = moderator_service
+        self._event_publisher = event_publisher
         self._topic = topic
         self._group_id = group_id
         self._batch_size = batch_size
@@ -67,7 +78,51 @@ class ChannelMessageConsumer:
             )
         return self._kafka_consumer
 
+    async def load_moderators(self) -> int:
+        if self._moderator_service is None:
+            self._logger.info("No moderator service configured; skipping registry load")
+            return 0
+
+        async with get_db_session() as db_sess:
+            moderators = await self._moderator_service.list_all(db_sess)
+
+        loaded = 0
+        for moderator in moderators:
+            try:
+                service = self._create_moderator(moderator)
+            except ValueError:
+                self._logger.warning(
+                    "Skipping moderator '%s' with unsupported platform '%s'",
+                    moderator.id,
+                    moderator.platform,
+                )
+                continue
+
+            self._registry.add(service)
+            loaded += 1
+
+        self._logger.info("Loaded %d moderators into registry", loaded)
+        return loaded
+
+    def _create_moderator(
+        self, moderator: ModeratorResponse
+    ) -> BaseModeratorService:
+        if moderator.platform == ModeratorPlatform.DISCORD:
+            if self._event_publisher is None:
+                raise ValueError(
+                    "event_publisher is required to construct platform moderators"
+                )
+            return DiscordModeratorService(
+                id=moderator.id,
+                conversation_manager=ConversationManager(),
+                guild_id=int(moderator.platform_community_id),
+                policy=moderator.community_policy,
+                event_publisher=self._event_publisher,
+            )
+        raise ValueError(f"Unsupported platform: {moderator.platform}")
+
     async def start(self) -> None:
+        await self.load_moderators()
         await self._ensure_consumer().start()
 
     async def stop(self) -> None:

@@ -4,12 +4,16 @@ import click
 import discord
 
 from config import DISCORD_BOT_TOKEN
+from event.publisher import AIOKafkaEventPublisher
 from moderator.adapter.discord import DiscordAdapter
 from moderator.consumer import ChannelMessageConsumer
 from moderator.registry import ModeratorRegistry
+from moderator.service.moderator import ModeratorService
 
 
 async def _run_consumer(batch_size: int, interval: float) -> None:
+    event_publisher = AIOKafkaEventPublisher()
+    moderator_service = ModeratorService(event_publisher)
     registry = ModeratorRegistry()
     discord_client = discord.Client(intents=discord.Intents.default())
 
@@ -17,6 +21,8 @@ async def _run_consumer(batch_size: int, interval: float) -> None:
     try:
         consumer = ChannelMessageConsumer(
             registry=registry,
+            moderator_service=moderator_service,
+            event_publisher=event_publisher,
             discord_adapter=DiscordAdapter(discord_client),
             batch_size=batch_size,
             interval=interval,

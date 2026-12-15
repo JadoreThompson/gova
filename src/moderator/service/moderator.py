@@ -128,6 +128,13 @@ class ModeratorService:
             raise ModeratorNotFoundException()
         return ModeratorResponse.from_model(moderator)
 
+    async def list_all(self, db_sess: AsyncSession) -> list[ModeratorResponse]:
+        result = await db_sess.execute(sa.select(Moderator))
+        return [
+            ModeratorResponse.from_model(moderator)
+            for moderator in result.scalars().all()
+        ]
+
     async def list(
         self,
         user_id: uuid.UUID,
