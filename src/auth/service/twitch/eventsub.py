@@ -1,6 +1,8 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-import httpx
+import aiohttp
 
 from auth.service.twitch.schema import TwitchChatSubscription
 from config import (
@@ -26,12 +28,12 @@ class TwitchEventSubService:
         app_token: str = TWITCH_APP_ACCESS_TOKEN,
         bot_id: str | None = TWITCH_BOT_ID,
         client_id: str = TWITCH_CLIENT_ID,
-        transport: httpx.AsyncBaseTransport | None = None,
+        session: aiohttp.ClientSession | None = None,
     ) -> None:
         self._app_token = app_token
         self._bot_id = bot_id
         self._client_id = client_id
-        self._transport = transport
+        self._session = session
         self._conduit_id: str | None = None
         self._logger = logging.getLogger(self.__class__.__name__)
 
@@ -39,8 +41,14 @@ class TwitchEventSubService:
     def conduit_id(self) -> str | None:
         return self._conduit_id
 
-    def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(timeout=10.0, transport=self._transport)
+    @asynccontextmanager
+    async def _client(self) -> AsyncIterator[aiohttp.ClientSession]:
+        if self._session is not None:
+            yield self._session
+            return
+        timeout = aiohttp.ClientTimeout(total=10)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            yield session
 
     def _require_app_token(self) -> None:
         if not self._app_token:
@@ -69,26 +77,28 @@ class TwitchEventSubService:
         return await self.ensure_conduit()
 
     async def _ensure_conduit(
-        self, client: httpx.AsyncClient, app_token: str
+        self, client: aiohttp.ClientSession, app_token: str
     ) -> str:
-        response = await client.get(
+        async with client.get(
             TWITCH_EVENTSUB_CONDUITS_URL,
             headers=self._headers(app_token),
-        )
-        response.raise_for_status()
-        data = response.json().get("data", [])
+        ) as response:
+            response.raise_for_status()
+            data = (await response.json()).get("data", [])
+
         if data:
             conduit_id = data[0]["id"]
             self._logger.info("Using existing EventSub conduit '%s'", conduit_id)
             return conduit_id
 
-        response = await client.post(
+        async with client.post(
             TWITCH_EVENTSUB_CONDUITS_URL,
             headers=self._headers(app_token),
             json={"shard_count": TWITCH_CONDUIT_SHARD_COUNT},
-        )
-        response.raise_for_status()
-        data = response.json().get("data", [])
+        ) as response:
+            response.raise_for_status()
+            data = (await response.json()).get("data", [])
+
         if not data:
             raise RuntimeError("Twitch returned no conduit for the create request")
         conduit_id = data[0]["id"]
@@ -132,20 +142,20 @@ class TwitchEventSubService:
         """Delete an EventSub subscription by its Twitch subscription id."""
         self._require_app_token()
         async with self._client() as client:
-            response = await client.delete(
+            async with client.delete(
                 TWITCH_EVENTSUB_SUBSCRIPTIONS_URL,
                 headers=self._headers(self._app_token),
                 params={"id": subscription_id},
-            )
-            if response.status_code == httpx.codes.NOT_FOUND:
-                self._logger.info(
-                    "EventSub subscription '%s' was already removed",
-                    subscription_id,
-                )
-                return False
-            response.raise_for_status()
-            self._logger.info("Deleted EventSub subscription '%s'", subscription_id)
-            return True
+            ) as response:
+                if response.status == 404:
+                    self._logger.info(
+                        "EventSub subscription '%s' was already removed",
+                        subscription_id,
+                    )
+                    return False
+                response.raise_for_status()
+        self._logger.info("Deleted EventSub subscription '%s'", subscription_id)
+        return True
 
     async def cancel_chat_message_subscription(
         self,
@@ -171,21 +181,21 @@ class TwitchEventSubService:
         return await self.cancel_subscription(existing["id"])
 
     async def _fetch_broadcaster_id(
-        self, client: httpx.AsyncClient, user_token: str
+        self, client: aiohttp.ClientSession, user_token: str
     ) -> str:
-        response = await client.get(
+        async with client.get(
             TWITCH_USERS_URL,
             headers=self._headers(user_token),
-        )
-        response.raise_for_status()
-        data = response.json().get("data", [])
+        ) as response:
+            response.raise_for_status()
+            data = (await response.json()).get("data", [])
         if not data:
             raise RuntimeError("Twitch returned no user for the connected token")
         return data[0]["id"]
 
     async def _create_chat_message_subscription(
         self,
-        client: httpx.AsyncClient,
+        client: aiohttp.ClientSession,
         app_token: str,
         broadcaster_id: str,
         conduit_id: str,
@@ -199,12 +209,19 @@ class TwitchEventSubService:
             },
             "transport": {"method": "conduit", "conduit_id": conduit_id},
         }
-        response = await client.post(
+        async with client.post(
             TWITCH_EVENTSUB_SUBSCRIPTIONS_URL,
             headers=self._headers(app_token),
             json=payload,
-        )
-        if response.status_code == httpx.codes.CONFLICT:
+        ) as response:
+            status = response.status
+            if status == 409:
+                body = None
+            else:
+                response.raise_for_status()
+                body = await response.json()
+
+        if status == 409:
             existing = await self._find_chat_message_subscription(
                 client, app_token, broadcaster_id
             )
@@ -227,8 +244,6 @@ class TwitchEventSubService:
                 data={},
             )
 
-        response.raise_for_status()
-        body = response.json()
         data = body.get("data", [])
         if not data:
             raise RuntimeError(
@@ -250,17 +265,19 @@ class TwitchEventSubService:
 
     async def _find_chat_message_subscription(
         self,
-        client: httpx.AsyncClient,
+        client: aiohttp.ClientSession,
         app_token: str,
         broadcaster_id: str,
     ) -> dict | None:
-        response = await client.get(
+        async with client.get(
             TWITCH_EVENTSUB_SUBSCRIPTIONS_URL,
             headers=self._headers(app_token),
             params={"type": TWITCH_CHAT_MESSAGE_EVENT_TYPE},
-        )
-        response.raise_for_status()
-        for subscription in response.json().get("data", []):
+        ) as response:
+            response.raise_for_status()
+            data = (await response.json()).get("data", [])
+
+        for subscription in data:
             condition = subscription.get("condition", {})
             if (
                 subscription.get("type") == TWITCH_CHAT_MESSAGE_EVENT_TYPE

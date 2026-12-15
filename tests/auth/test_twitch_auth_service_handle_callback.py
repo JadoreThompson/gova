@@ -1,18 +1,16 @@
-import uuid
-
-import httpx
 import pytest
 import pytest_asyncio
 import sqlalchemy as sa
 
 from auth.event import parse_twitch_subscription_event
-from auth.exception import TwitchOAuthException
+from auth.exception import TwitchAuthException
 from auth.model import PlatformToken
 from auth.service import TwitchAuthService
 from config import KAFKA_TWITCH_EVENTS_TOPIC
 from core.db.session import get_db_session
 from event.model import EventOutbox
 from moderator.enums import ModeratorPlatform
+from tests.twitch.aiohttp_fake import FakeResponse, FakeSession
 
 
 @pytest_asyncio.fixture(loop_scope="session", autouse=True)
@@ -20,24 +18,21 @@ async def cleanup_twitch_outbox():
     yield
     async with get_db_session() as db_sess:
         await db_sess.execute(
-            sa.delete(EventOutbox).where(
-                EventOutbox.topic == KAFKA_TWITCH_EVENTS_TOPIC
-            )
+            sa.delete(EventOutbox).where(EventOutbox.topic == KAFKA_TWITCH_EVENTS_TOPIC)
         )
         await db_sess.commit()
 
 
 def _make_service(access_token: str, refresh_token: str, event_publisher):
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            200,
-            json={
+    def handler(method, url, kwargs):
+        return FakeResponse(
+            json_data={
                 "access_token": access_token,
                 "refresh_token": refresh_token,
                 "expires_in": 3600,
                 "scope": ["user:read:chat", "user:write:chat"],
                 "token_type": "bearer",
-            },
+            }
         )
 
     return TwitchAuthService(
@@ -45,7 +40,7 @@ def _make_service(access_token: str, refresh_token: str, event_publisher):
         client_id="test-client-id",
         client_secret="test-client-secret",
         redirect_uri="https://example.com/auth/twitch/callback",
-        transport=httpx.MockTransport(handler),
+        session=FakeSession(handler),
     )
 
 
@@ -115,16 +110,16 @@ async def test_handle_callback_updates_existing_platform_token(
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_exchange_code_rejects_error_response(kafka_event_publisher):
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(400, json={"message": "Invalid code"})
+    def handler(method, url, kwargs):
+        return FakeResponse(400, json_data={"message": "Invalid code"})
 
     service = TwitchAuthService(
         event_publisher=kafka_event_publisher,
         client_id="test-client-id",
         client_secret="test-client-secret",
         redirect_uri="https://example.com/auth/twitch/callback",
-        transport=httpx.MockTransport(handler),
+        session=FakeSession(handler),
     )
 
-    with pytest.raises(TwitchOAuthException):
+    with pytest.raises(TwitchAuthException):
         await service.exchange_code("bad-code")

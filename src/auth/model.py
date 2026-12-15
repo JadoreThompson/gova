@@ -5,6 +5,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from auth.enums import TwitchSubscriptionStatus
 from core.db.model import Base
 from core.db.util import datetime_tz, uuid_pk
 from lib.util import get_datetime
@@ -58,7 +59,7 @@ class TwitchSubscription(Base):
         nullable=False,
     )
     event_type: Mapped[str] = mapped_column(sa.String, nullable=False)
-    status: Mapped[str] = mapped_column(sa.String, nullable=False)
+    status: Mapped[TwitchSubscriptionStatus] = mapped_column(sa.String, nullable=False)
     broadcaster_user_id: Mapped[str | None] = mapped_column(sa.String, nullable=True)
     subscription_id: Mapped[str | None] = mapped_column(sa.String, nullable=True)
     error: Mapped[str | None] = mapped_column(sa.Text, nullable=True)

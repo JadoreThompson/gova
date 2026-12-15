@@ -278,10 +278,7 @@ async def test_list_for_user_and_parse(create_user):
             platform_token_id=token_id
         ).model_dump_json()
     )
-    legacy = parse_twitch_subscription_event(
-        '{"platform_token_id": "' + str(token_id) + '"}'
-    )
     assert isinstance(requested, TwitchSubscriptionRequestedEvent)
     assert isinstance(cancel, TwitchSubscriptionCancelRequestedEvent)
-    assert isinstance(legacy, TwitchSubscriptionRequestedEvent)
-    assert legacy.platform_token_id == token_id
+    assert requested.platform_token_id == token_id
+    assert cancel.platform_token_id == token_id

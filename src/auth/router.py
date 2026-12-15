@@ -6,11 +6,7 @@ from config import JWT_COOKIE_ALIAS
 from core.db.session import get_db_session_dep
 from security.jwt.schema import JWTPayload
 from .exception import InvalidCredentialsException, TwitchAuthException
-from .schema import (
-    LoginRequest,
-    PlatformTokenResponse,
-    TwitchOAuthUrlResponse,
-)
+from .schema import LoginRequest, TwitchOAuthUrlResponse
 from .service import AuthService, TwitchAuthService
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
@@ -41,7 +37,7 @@ async def logout(
     await service.logout(token, db_sess, response)
 
 
-@router.get("/twitch/url", response_model=TwitchOAuthUrlResponse)
+@router.get("/twitch/oauth/url", response_model=TwitchOAuthUrlResponse)
 async def twitch_oauth_url(
     jwt: JWTPayload = Depends(depends_jwt),
     service: TwitchAuthService = Depends(get_twitch_auth_service),
@@ -53,7 +49,7 @@ async def twitch_oauth_url(
     )
 
 
-@router.get("/twitch/callback", response_model=PlatformTokenResponse)
+@router.get("/twitch/oauth/callback", status_code=status.HTTP_204_NO_CONTENT)
 async def twitch_oauth_callback(
     code: str,
     state: str | None = None,
@@ -64,4 +60,4 @@ async def twitch_oauth_callback(
     if state is not None and state != str(jwt.sub):
         raise TwitchAuthException("Invalid OAuth state")
 
-    return await service.connect(jwt.sub, code, db_sess)
+    await service.connect(jwt.sub, code, db_sess)

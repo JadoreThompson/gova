@@ -9,12 +9,9 @@ class InvalidCredentialsException(Exception):
         super().__init__("Invalid credentials")
 
 
-class TwitchOAuthException(Exception):
+class TwitchAuthException(Exception):
     def __init__(self, message: str = "Twitch authentication failed"):
         super().__init__(message)
-
-
-TwitchAuthException = TwitchOAuthException
 
 
 class AuthExceptionHandler(ExceptionHandler):
@@ -27,7 +24,7 @@ class AuthExceptionHandler(ExceptionHandler):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token",
         ),
-        TwitchOAuthException: HTTPException(
+        TwitchAuthException: HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Twitch authentication failed",
         ),

@@ -1,14 +1,16 @@
 import logging
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from urllib.parse import urlencode
 
-import httpx
+import aiohttp
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.event import TwitchSubscriptionRequestedEvent
-from auth.exception import TwitchOAuthException
+from auth.exception import TwitchAuthException
 from auth.model import PlatformToken
 from auth.schema import PlatformTokenResponse, TwitchTokenResponse
 from config import (
@@ -42,7 +44,7 @@ class TwitchAuthService:
         token_url: str = TWITCH_TOKEN_URL,
         authorize_url: str = TWITCH_AUTHORIZE_URL,
         scopes: tuple[str, ...] = TWITCH_OAUTH_SCOPES,
-        transport: httpx.AsyncBaseTransport | None = None,
+        session: aiohttp.ClientSession | None = None,
     ) -> None:
         self._event_publisher = event_publisher
         self._client_id = client_id
@@ -51,8 +53,17 @@ class TwitchAuthService:
         self._token_url = token_url
         self._authorize_url = authorize_url
         self._scopes = tuple(scopes)
-        self._transport = transport
+        self._session = session
         self._logger = logging.getLogger(self.__class__.__name__)
+
+    @asynccontextmanager
+    async def _client(self) -> AsyncIterator[aiohttp.ClientSession]:
+        if self._session is not None:
+            yield self._session
+            return
+        timeout = aiohttp.ClientTimeout(total=10)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            yield session
 
     def build_authorize_url(self, state: str | None = None) -> str:
         """Build the Twitch authorization URL for the required scopes."""
@@ -74,10 +85,8 @@ class TwitchAuthService:
     async def exchange_code(self, code: str) -> TwitchTokenResponse:
         """Exchange a Twitch authorization code for an access token."""
         try:
-            async with httpx.AsyncClient(
-                timeout=10.0, transport=self._transport
-            ) as client:
-                response = await client.post(
+            async with self._client() as client:
+                async with client.post(
                     self._token_url,
                     data={
                         "client_id": self._client_id,
@@ -86,20 +95,25 @@ class TwitchAuthService:
                         "grant_type": "authorization_code",
                         "redirect_uri": self._redirect_uri,
                     },
-                )
-                if response.status_code != 200:
-                    self._logger.warning(
-                        "Twitch token exchange failed with status %s: %s",
-                        response.status_code,
-                        response.text,
+                ) as response:
+                    if response.status != 200:
+                        body = await response.text()
+                        self._logger.warning(
+                            "Twitch token exchange failed with status %s: %s",
+                            response.status,
+                            body,
+                        )
+                        raise TwitchAuthException(
+                            "Twitch token exchange failed"
+                        )
+                    return TwitchTokenResponse.model_validate(
+                        await response.json()
                     )
-                    raise TwitchOAuthException("Twitch token exchange failed")
-                return TwitchTokenResponse.model_validate(response.json())
-        except TwitchOAuthException:
+        except TwitchAuthException:
             raise
-        except (httpx.HTTPError, ValueError) as exc:
+        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
             self._logger.warning("Twitch token exchange failed: %s", exc)
-            raise TwitchOAuthException("Twitch token exchange failed") from exc
+            raise TwitchAuthException("Twitch token exchange failed") from exc
 
     async def connect(
         self,
