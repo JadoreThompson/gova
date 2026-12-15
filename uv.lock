@@ -1076,6 +1076,7 @@ dependencies = [
     { name = "redis" },
     { name = "sqlalchemy" },
     { name = "testcontainers" },
+    { name = "twitchio" },
     { name = "uvicorn" },
 ]
 
@@ -1101,6 +1102,7 @@ requires-dist = [
     { name = "redis", specifier = ">=8.1.0" },
     { name = "sqlalchemy", specifier = ">=2.1.8" },
     { name = "testcontainers", specifier = ">=4.15.0" },
+    { name = "twitchio", specifier = ">=3.3.3" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
@@ -2847,6 +2849,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/ee/9f/c5201d42a484c061e528825fc8e2d565f5abd50a4ced6fb7d29c4ec99b2b/truststore-0.10.5.tar.gz", hash = "sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd", size = 28091, upload-time = "2026-10-12T22:27:31.808Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl", hash = "sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c", size = 19017, upload-time = "2026-10-12T22:27:30.377Z" },
+]
+
+[[package]]
+name = "twitchio"
+version = "3.3.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aiohttp" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/31/c6/2cb605870c6bf8c47b16b565dca5f356a49d3619e481361690af01b8acbd/twitchio-3.3.3.tar.gz", hash = "sha256:5f0b5f6ffba3f7d6894c7439ef7fde2aeb8280d47a4b62f3c8e2d9ba929be6db", size = 260812, upload-time = "2026-12-13T06:22:12.027Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/90/4d/9f298eee5031f2239555899e9ca9b8d58d13aa83925cc52390c5121e1c20/twitchio-3.3.3-py3-none-any.whl", hash = "sha256:9c32aacb27c72879d2dc842cc07e23b0edf87db899bedbf9dfa38ff704fa9a5c", size = 335434, upload-time = "2026-12-13T06:22:10.553Z" },
 ]
 
 [[package]]
