@@ -39,6 +39,12 @@ KAFKA_CHANNEL_MESSAGES_TOPIC = os.environ.get(
 KAFKA_CHANNEL_MESSAGES_GROUP_ID = os.environ.get(
     "KAFKA_CHANNEL_MESSAGES_GROUP_ID", "moderator-consumer"
 )
+KAFKA_TWITCH_EVENTS_TOPIC = os.environ.get(
+    "KAFKA_TWITCH_EVENTS_TOPIC", "twitch_events"
+)
+KAFKA_TWITCH_EVENTS_GROUP_ID = os.environ.get(
+    "KAFKA_TWITCH_EVENTS_GROUP_ID", "twitch-events-consumer"
+)
 
 
 # Redis
@@ -57,6 +63,28 @@ LLM_MODEL_NAME = os.environ["LLM_MODEL_NAME"]
 
 # Discord
 DISCORD_BOT_TOKEN = os.environ["DISCORD_BOT_TOKEN"]
+
+
+# Twitch
+TWITCH_CLIENT_ID = os.environ.get("TWITCH_CLIENT_ID", "")
+TWITCH_CLIENT_SECRET = os.environ.get("TWITCH_CLIENT_SECRET", "")
+TWITCH_REDIRECT_URI = os.environ.get("TWITCH_REDIRECT_URI", "")
+TWITCH_BOT_ID = os.environ.get("TWITCH_BOT_ID") or None
+TWITCH_APP_ACCESS_TOKEN = os.environ.get("TWITCH_APP_ACCESS_TOKEN", "")
+TWITCH_TOKEN_URL = os.environ.get(
+    "TWITCH_TOKEN_URL", "https://id.twitch.tv/oauth2/token"
+)
+TWITCH_AUTHORIZE_URL = os.environ.get(
+    "TWITCH_AUTHORIZE_URL", "https://id.twitch.tv/oauth2/authorize"
+)
+TWITCH_CONDUIT_ID = os.environ.get("TWITCH_CONDUIT_ID") or None
+TWITCH_CONDUIT_SHARD_COUNT = int(os.environ.get("TWITCH_CONDUIT_SHARD_COUNT", "1"))
+TWITCH_SUBSCRIPTION_BATCH_SIZE = int(
+    os.environ.get("TWITCH_SUBSCRIPTION_BATCH_SIZE", "100")
+)
+TWITCH_SUBSCRIPTION_BATCH_INTERVAL = float(
+    os.environ.get("TWITCH_SUBSCRIPTION_BATCH_INTERVAL", "1.0")
+)
 
 
 # HTTP API

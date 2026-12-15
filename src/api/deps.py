@@ -3,7 +3,7 @@ from typing import Type, TypeVar, cast
 from argon2 import PasswordHasher
 from fastapi import Depends, Request
 
-from auth.service import AuthService
+from auth.service import AuthService, TwitchAuthService
 from config import JWT_COOKIE_ALIAS
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
 from moderator.service.moderator import ModeratorService
@@ -47,6 +47,12 @@ def get_auth_service(
     jwt_service: JWTService = Depends(get_jwt_service),
 ) -> AuthService:
     return _get_or_create_object(AuthService, user_service, jwt_service)
+
+
+def get_twitch_auth_service(
+    event_publisher: EventPublisher = Depends(get_event_publisher),
+) -> TwitchAuthService:
+    return _get_or_create_object(TwitchAuthService, event_publisher)
 
 
 async def depends_jwt(req: Request) -> JWTPayload:

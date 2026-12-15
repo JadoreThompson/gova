@@ -1,12 +1,17 @@
 from fastapi import APIRouter, Cookie, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import get_auth_service
+from api.deps import depends_jwt, get_auth_service, get_twitch_auth_service
 from config import JWT_COOKIE_ALIAS
 from core.db.session import get_db_session_dep
-from .exception import InvalidCredentialsException
-from .schema import LoginRequest
-from .service import AuthService
+from security.jwt.schema import JWTPayload
+from .exception import InvalidCredentialsException, TwitchAuthException
+from .schema import (
+    LoginRequest,
+    PlatformTokenResponse,
+    TwitchOAuthUrlResponse,
+)
+from .service import AuthService, TwitchAuthService
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
 
@@ -34,3 +39,29 @@ async def logout(
         raise InvalidCredentialsException()
 
     await service.logout(token, db_sess, response)
+
+
+@router.get("/twitch/url", response_model=TwitchOAuthUrlResponse)
+async def twitch_oauth_url(
+    jwt: JWTPayload = Depends(depends_jwt),
+    service: TwitchAuthService = Depends(get_twitch_auth_service),
+):
+    state = str(jwt.sub)
+    return TwitchOAuthUrlResponse(
+        url=service.build_authorize_url(state=state),
+        state=state,
+    )
+
+
+@router.get("/twitch/callback", response_model=PlatformTokenResponse)
+async def twitch_oauth_callback(
+    code: str,
+    state: str | None = None,
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: TwitchAuthService = Depends(get_twitch_auth_service),
+):
+    if state is not None and state != str(jwt.sub):
+        raise TwitchAuthException("Invalid OAuth state")
+
+    return await service.connect(jwt.sub, code, db_sess)

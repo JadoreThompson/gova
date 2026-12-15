@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+import uuid
+from datetime import datetime
 from typing import Annotated
+
 from pydantic import BaseModel, Field, StringConstraints
+
+from auth.enums import TwitchSubscriptionStatus
+from auth.model import PlatformToken, TwitchSubscription
+from moderator.enums import ModeratorPlatform
 
 
 class LoginRequest(BaseModel):
@@ -13,3 +20,72 @@ class LoginRequest(BaseModel):
         str,
         StringConstraints(min_length=1),
     ] = Field(..., min_length=3)
+
+
+class TwitchOAuthUrlResponse(BaseModel):
+    url: str
+    state: str | None = None
+
+
+class TwitchTokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    expires_in: int
+    scope: str | list[str]
+    token_type: str
+
+
+class PlatformTokenResponse(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    platform: ModeratorPlatform
+    platform_user_id: str | None = None
+    platform_login: str | None = None
+    scopes: list[str] = Field(default_factory=list)
+    expires_at: datetime | None = None
+    created_at: datetime
+
+    @classmethod
+    def from_model(cls, token: PlatformToken) -> "PlatformTokenResponse":
+        return cls(
+            id=token.id,
+            user_id=token.user_id,
+            platform=token.platform,
+            platform_user_id=token.platform_user_id,
+            platform_login=token.platform_login,
+            scopes=token.scopes or [],
+            expires_at=token.expires_at,
+            created_at=token.created_at,
+        )
+
+
+class TwitchSubscriptionResponse(BaseModel):
+    id: uuid.UUID
+    platform_token_id: uuid.UUID
+    event_type: str
+    status: TwitchSubscriptionStatus
+    broadcaster_user_id: str | None = None
+    subscription_id: str | None = None
+    error: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None = None
+    cancelled_at: datetime | None = None
+
+    @classmethod
+    def from_model(
+        cls, subscription: TwitchSubscription
+    ) -> "TwitchSubscriptionResponse":
+        return cls(
+            id=subscription.id,
+            platform_token_id=subscription.platform_token_id,
+            event_type=subscription.event_type,
+            status=subscription.status,
+            broadcaster_user_id=subscription.broadcaster_user_id,
+            subscription_id=subscription.subscription_id,
+            error=subscription.error,
+            created_at=subscription.created_at,
+            updated_at=subscription.updated_at,
+            completed_at=subscription.completed_at,
+            cancelled_at=subscription.cancelled_at,
+        )

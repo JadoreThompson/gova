@@ -1,0 +1,117 @@
+import uuid
+
+import httpx
+import pytest
+import sqlalchemy as sa
+
+from auth.event import parse_twitch_subscription_event
+from auth.exception import TwitchOAuthException
+from auth.model import PlatformToken
+from auth.service import TwitchAuthService
+from config import KAFKA_TWITCH_EVENTS_TOPIC
+from core.db.session import get_db_session
+from event.model import EventOutbox
+from moderator.enums import ModeratorPlatform
+
+
+def _make_service(access_token: str, refresh_token: str, event_publisher):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+                "expires_in": 3600,
+                "scope": ["user:read:chat", "user:write:chat"],
+                "token_type": "bearer",
+            },
+        )
+
+    return TwitchAuthService(
+        event_publisher=event_publisher,
+        client_id="test-client-id",
+        client_secret="test-client-secret",
+        redirect_uri="https://example.com/auth/twitch/callback",
+        transport=httpx.MockTransport(handler),
+    )
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_handle_callback_persists_platform_token_and_event(
+    create_user, kafka_event_publisher
+):
+    user_id = create_user()
+    service = _make_service("access-1", "refresh-1", kafka_event_publisher)
+
+    async with get_db_session() as db_sess:
+        result = await service.connect(user_id, "auth-code", db_sess)
+        await db_sess.commit()
+
+    assert result.user_id == user_id
+    assert result.platform == ModeratorPlatform.TWITCH
+    assert result.scopes == ["user:read:chat", "user:write:chat"]
+
+    async with get_db_session() as db_sess:
+        stored = await db_sess.scalar(
+            sa.select(PlatformToken).where(PlatformToken.user_id == user_id)
+        )
+        outbox = await db_sess.scalar(
+            sa.select(EventOutbox).where(EventOutbox.topic == KAFKA_TWITCH_EVENTS_TOPIC)
+        )
+
+    assert stored is not None
+    assert stored.token == "access-1"
+    assert stored.refresh_token == "refresh-1"
+
+    assert outbox is not None
+    event = parse_twitch_subscription_event(outbox.payload)
+    assert event.platform_token_id == result.id
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_handle_callback_updates_existing_platform_token(
+    create_user, kafka_event_publisher
+):
+    user_id = create_user()
+    first_service = _make_service("access-1", "refresh-1", kafka_event_publisher)
+
+    async with get_db_session() as db_sess:
+        first = await first_service.connect(user_id, "code-1", db_sess)
+        await db_sess.commit()
+
+    second_service = _make_service("access-2", "refresh-2", kafka_event_publisher)
+    async with get_db_session() as db_sess:
+        second = await second_service.connect(user_id, "code-2", db_sess)
+        await db_sess.commit()
+
+    assert second.id == first.id
+    async with get_db_session() as db_sess:
+        tokens = (
+            await db_sess.scalars(
+                sa.select(PlatformToken).where(
+                    PlatformToken.user_id == user_id,
+                    PlatformToken.platform == ModeratorPlatform.TWITCH,
+                )
+            )
+        ).all()
+
+    assert len(tokens) == 1
+    assert tokens[0].token == "access-2"
+    assert tokens[0].refresh_token == "refresh-2"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_exchange_code_rejects_error_response(kafka_event_publisher):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"message": "Invalid code"})
+
+    service = TwitchAuthService(
+        event_publisher=kafka_event_publisher,
+        client_id="test-client-id",
+        client_secret="test-client-secret",
+        redirect_uri="https://example.com/auth/twitch/callback",
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(TwitchOAuthException):
+        await service.exchange_code("bad-code")
