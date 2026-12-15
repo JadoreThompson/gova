@@ -2,6 +2,7 @@ import uuid
 
 import httpx
 import pytest
+import pytest_asyncio
 import sqlalchemy as sa
 
 from auth.event import parse_twitch_subscription_event
@@ -12,6 +13,18 @@ from config import KAFKA_TWITCH_EVENTS_TOPIC
 from core.db.session import get_db_session
 from event.model import EventOutbox
 from moderator.enums import ModeratorPlatform
+
+
+@pytest_asyncio.fixture(loop_scope="session", autouse=True)
+async def cleanup_twitch_outbox():
+    yield
+    async with get_db_session() as db_sess:
+        await db_sess.execute(
+            sa.delete(EventOutbox).where(
+                EventOutbox.topic == KAFKA_TWITCH_EVENTS_TOPIC
+            )
+        )
+        await db_sess.commit()
 
 
 def _make_service(access_token: str, refresh_token: str, event_publisher):
