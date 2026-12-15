@@ -24,11 +24,12 @@ class AIOKafkaConsumerFactory:
         group_id: str,
         *,
         auto_offset_reset: str = "earliest",
+        **kw,
     ) -> AIOKafkaConsumer:
         return AIOKafkaConsumer(
             *([topic] if isinstance(topic, str) else topic),
             bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
             group_id=group_id,
             auto_offset_reset=auto_offset_reset,
-            enable_auto_commit=False,
+            **kw,
         )
