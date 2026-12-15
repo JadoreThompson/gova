@@ -124,6 +124,5 @@ Messages sent before the target message, in chronological order:
 
 Evaluate only the target message; the conversation context exists solely to help you interpret it.
 """
-    print('\n\n-------------------------------------------------\nPrompt for evaluation agent:\n', prompt)
     run_result = await evaluation_agent.run(prompt, output_type=EvaluationAgentOutput, retries=5)
     return run_result.output

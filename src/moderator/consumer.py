@@ -78,13 +78,31 @@ class ChannelMessageConsumer:
             )
         return self._kafka_consumer
 
-    async def load_moderators(self) -> int:
+    async def load_moderators_for_messages(
+        self, messages: list[ChannelMessage]
+    ) -> int:
         if self._moderator_service is None:
-            self._logger.info("No moderator service configured; skipping registry load")
+            return 0
+
+        missing: list[tuple[ModeratorPlatform, str]] = []
+        seen: set[tuple[ModeratorPlatform, str]] = set()
+        for message in messages:
+            key = (message.platform, message.platform_community_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                self._registry.get_by_platform_community(*key)
+            except ValueError:
+                missing.append(key)
+
+        if not missing:
             return 0
 
         async with get_db_session() as db_sess:
-            moderators = await self._moderator_service.list_all(db_sess)
+            moderators = await self._moderator_service.list_by_platform_communities(
+                missing, db_sess
+            )
 
         loaded = 0
         for moderator in moderators:
@@ -101,7 +119,6 @@ class ChannelMessageConsumer:
             self._registry.add(service)
             loaded += 1
 
-        self._logger.info("Loaded %d moderators into registry", loaded)
         return loaded
 
     def _create_moderator(
@@ -122,7 +139,6 @@ class ChannelMessageConsumer:
         raise ValueError(f"Unsupported platform: {moderator.platform}")
 
     async def start(self) -> None:
-        await self.load_moderators()
         await self._ensure_consumer().start()
 
     async def stop(self) -> None:
@@ -166,38 +182,43 @@ class ChannelMessageConsumer:
                 message.platform,
             )
 
-    async def _handle_record(self, record: ConsumerRecord) -> bool:
+    def _parse_record(self, record: ConsumerRecord) -> ChannelMessage | None:
         try:
-            message = ChannelMessage.model_validate_json(record.value)
+            return ChannelMessage.model_validate_json(record.value)
         except (ValidationError, ValueError, TypeError):
             self._logger.warning("Ignoring invalid channel message event")
-            return False
+            return None
 
-        await self.handle_message(message)
-        return True
-
-    async def consume_once(self) -> int:
+    async def process_messages(self) -> int:
         consumer = self._ensure_consumer()
         result = await consumer.getmany(
             timeout_ms=max(1, int(self._interval * 1000)),
             max_records=self._batch_size,
         )
 
-        processed = 0
+        messages: list[ChannelMessage] = []
         for records in result.values():
             for record in records:
-                if await self._handle_record(record):
-                    processed += 1
+                message = self._parse_record(record)
+                if message is not None:
+                    messages.append(message)
 
-        if processed:
-            await consumer.commit()
-        return processed
+        if not messages:
+            return 0
+
+        await self.load_moderators_for_messages(messages)
+
+        for message in messages:
+            await self.handle_message(message)
+
+        await consumer.commit()
+        return len(messages)
 
     async def run(self) -> None:
         await self.start()
         try:
             while True:
-                processed = await self.consume_once()
+                processed = await self.process_messages()
                 if processed == 0:
                     await asyncio.sleep(self._interval)
         finally:

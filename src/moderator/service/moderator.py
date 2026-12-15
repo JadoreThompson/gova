@@ -128,8 +128,28 @@ class ModeratorService:
             raise ModeratorNotFoundException()
         return ModeratorResponse.from_model(moderator)
 
-    async def list_all(self, db_sess: AsyncSession) -> list[ModeratorResponse]:
-        result = await db_sess.execute(sa.select(Moderator))
+    async def list_by_platform_communities(
+        self,
+        platform_communities: list[tuple[ModeratorPlatform, str]],
+        db_sess: AsyncSession,
+    ) -> list[ModeratorResponse]:
+        keys = list(dict.fromkeys(platform_communities))
+        if not keys:
+            return []
+
+        result = await db_sess.execute(
+            sa.select(Moderator).where(
+                sa.or_(
+                    *(
+                        sa.and_(
+                            Moderator.platform == platform,
+                            Moderator.platform_community_id == platform_community_id,
+                        )
+                        for platform, platform_community_id in keys
+                    )
+                )
+            )
+        )
         return [
             ModeratorResponse.from_model(moderator)
             for moderator in result.scalars().all()
