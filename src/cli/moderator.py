@@ -3,6 +3,7 @@ import asyncio
 import click
 import discord
 
+from event.kafka import AIOKafkaProducerFactory
 from event.publisher import AIOKafkaEventPublisher
 from moderator.enums import ModeratorPlatform
 from moderator.pipeline.discord import DiscordIngestionPipeline
@@ -34,55 +35,61 @@ def moderator():
 )
 @click.option("--heartbeat-interval", type=click.IntRange(min=1), default=5)
 def worker(id, capacity, host, port, platform, heartbeat_interval):
-    event_publisher = AIOKafkaEventPublisher()
-    moderator_service = ModeratorService(event_publisher)
-    registry = ModeratorRegistry()
-    moderator_worker_service = ModeratorWorkerService()
-    moderator_worker_assignment_service = ModeratorWorkerAssignmentService(
-        moderator_worker_service, moderator_service
-    )
-    moderator_manager_service = ModeratorManagerService(
-        moderator_service=moderator_service,
-        moderator_worker_assignment_service=moderator_worker_assignment_service,
-        registry=registry,
-        event_publisher=event_publisher,
-    )
-    intents = discord.Intents.default()
-    intents.message_content = True
-    discord_client = discord.Client(intents=intents)
-    discord_ingestion_pipeline = DiscordIngestionPipeline(
-        client=discord_client,
-        moderator_service=moderator_service,
-        moderator_worker_assignment_service=moderator_worker_assignment_service,
-        moderator_manager_service=moderator_manager_service,
-        registry=registry,
-        event_publisher=event_publisher,
-    )
-    worker = ModeratorWorker(
-        id=id,
-        capacity=capacity,
-        host=host,
-        port=port,
-        platform=ModeratorPlatform(platform),
-        moderator_worker_service=moderator_worker_service,
-        moderator_manager_service=moderator_manager_service,
-        pipeline=discord_ingestion_pipeline,
-        heartbeat_interval=heartbeat_interval,
-    )
-
     async def _func():
-        async with asyncio.TaskGroup() as tg:
-            tg.create_task(worker.run())
+        kafka_producer = AIOKafkaProducerFactory.create()
+        await kafka_producer.start()
+        
+        try:
+            event_publisher = AIOKafkaEventPublisher(kafka_producer=kafka_producer)
+            moderator_service = ModeratorService(event_publisher)
+            registry = ModeratorRegistry()
+            moderator_worker_service = ModeratorWorkerService()
+            moderator_worker_assignment_service = ModeratorWorkerAssignmentService(
+                moderator_worker_service, moderator_service
+            )
+            moderator_manager_service = ModeratorManagerService(
+                moderator_service=moderator_service,
+                moderator_worker_assignment_service=moderator_worker_assignment_service,
+                registry=registry,
+                event_publisher=event_publisher,
+            )
+            intents = discord.Intents.default()
+            intents.message_content = True
+            discord_client = discord.Client(intents=intents)
+            discord_ingestion_pipeline = DiscordIngestionPipeline(
+                client=discord_client,
+                moderator_service=moderator_service,
+                moderator_worker_assignment_service=moderator_worker_assignment_service,
+                moderator_manager_service=moderator_manager_service,
+                registry=registry,
+                event_publisher=event_publisher,
+            )
+            worker = ModeratorWorker(
+                id=id,
+                capacity=capacity,
+                host=host,
+                port=port,
+                platform=ModeratorPlatform(platform),
+                moderator_worker_service=moderator_worker_service,
+                moderator_manager_service=moderator_manager_service,
+                pipeline=discord_ingestion_pipeline,
+                heartbeat_interval=heartbeat_interval,
+            )
 
-            for _ in range(5):
-                if worker.is_ready:
-                    break
-                await asyncio.sleep(2)
+            async with asyncio.TaskGroup() as tg:
+                tg.create_task(worker.run())
 
-            if not worker.is_ready:
-                raise Exception("Worker failed to ready")
+                for _ in range(5):
+                    if worker.is_ready:
+                        break
+                    await asyncio.sleep(2)
 
-            tg.create_task(discord_ingestion_pipeline.run())
+                if not worker.is_ready:
+                    raise Exception("Worker failed to ready")
+
+                tg.create_task(discord_ingestion_pipeline.run())
+        finally:
+            await kafka_producer.stop()
 
     asyncio.run(_func())
 
