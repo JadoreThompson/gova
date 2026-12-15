@@ -3,9 +3,8 @@ import asyncio
 import click
 import discord
 
-from community.enums import CommunityPlatform
-from community.service import CommunityService
 from event.publisher import AIOKafkaEventPublisher
+from moderator.enums import ModeratorPlatform
 from moderator.pipeline.discord import DiscordIngestionPipeline
 from moderator.registry import ModeratorRegistry
 from moderator.service.assignment import ModeratorWorkerAssignmentService
@@ -16,7 +15,7 @@ from moderator.worker.monitor import ModeratorWorkerMonitor
 from moderator.worker.worker import ModeratorWorker
 
 PLATFORM_CHOICES = click.Choice(
-    [platform.value for platform in CommunityPlatform], case_sensitive=False
+    [platform.value for platform in ModeratorPlatform], case_sensitive=False
 )
 
 
@@ -31,21 +30,19 @@ def moderator():
 @click.option("--host", type=str, required=True)
 @click.option("--port", type=int, required=True)
 @click.option(
-    "--platform", type=PLATFORM_CHOICES, default=CommunityPlatform.DISCORD.value
+    "--platform", type=PLATFORM_CHOICES, default=ModeratorPlatform.DISCORD.value
 )
 @click.option("--heartbeat-interval", type=click.IntRange(min=1), default=5)
 def worker(id, capacity, host, port, platform, heartbeat_interval):
     event_publisher = AIOKafkaEventPublisher()
     moderator_service = ModeratorService(event_publisher)
     registry = ModeratorRegistry()
-    community_service = CommunityService(moderator_service)
     moderator_worker_service = ModeratorWorkerService()
     moderator_worker_assignment_service = ModeratorWorkerAssignmentService(
         moderator_worker_service, moderator_service
     )
     moderator_manager_service = ModeratorManagerService(
         moderator_service=moderator_service,
-        community_service=community_service,
         moderator_worker_assignment_service=moderator_worker_assignment_service,
         registry=registry,
         event_publisher=event_publisher,
@@ -55,7 +52,6 @@ def worker(id, capacity, host, port, platform, heartbeat_interval):
     discord_client = discord.Client(intents=intents)
     discord_ingestion_pipeline = DiscordIngestionPipeline(
         client=discord_client,
-        community_service=community_service,
         moderator_service=moderator_service,
         moderator_worker_assignment_service=moderator_worker_assignment_service,
         moderator_manager_service=moderator_manager_service,
@@ -68,7 +64,7 @@ def worker(id, capacity, host, port, platform, heartbeat_interval):
         capacity=capacity,
         host=host,
         port=port,
-        platform=CommunityPlatform(platform),
+        platform=ModeratorPlatform(platform),
         moderator_worker_service=moderator_worker_service,
         moderator_manager_service=moderator_manager_service,
         pipeline=discord_ingestion_pipeline,

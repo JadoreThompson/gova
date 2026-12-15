@@ -12,12 +12,11 @@ os.environ.setdefault("JWT_EXPIRY_SECS", "3600")
 import pytest
 import pytest_asyncio
 from argon2 import PasswordHasher
-from testcontainers.kafka import KafkaContainer
-from testcontainers.postgres import PostgresContainer
-from testcontainers.redis import RedisContainer
+from testcontainers.community.kafka import KafkaContainer
+from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
 
 from auth.service import AuthService
-from community.service import CommunityService
 from config import (
     KAFKA_BOOTSTRAP_SERVERS,
     POSTGRES_DB,
@@ -134,11 +133,6 @@ async def kafka_event_publisher():
 @pytest.fixture
 def moderator_service(kafka_event_publisher):
     return ModeratorService(kafka_event_publisher)
-
-
-@pytest.fixture
-def community_service(moderator_service):
-    return CommunityService(moderator_service=moderator_service)
 
 
 @pytest.fixture

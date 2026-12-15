@@ -1,6 +1,11 @@
 from enum import Enum
 
 
+class ModeratorPlatform(str, Enum):
+    DISCORD = "discord"
+    YOUTUBE = "youtube"
+
+
 class ModeratorStatus(str, Enum):
     ONLINE = "online"
     OFFLINE = "offline"

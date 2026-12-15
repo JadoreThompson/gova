@@ -17,6 +17,7 @@ class ModeratorEventType(str, Enum):
     STOP = "stop"
     PING = "ping"
     PONG = "pong"
+    POLICY_UPDATED = "policy_updated"
 
 
 class ModeratorEvent(BaseModel):
@@ -54,6 +55,12 @@ class ModeratorPongEvent(ModeratorEvent):
     type: Literal[ModeratorEventType.PONG] = ModeratorEventType.PONG
 
 
+class ModeratorPolicyUpdatedEvent(ModeratorEvent):
+    type: Literal[ModeratorEventType.POLICY_UPDATED] = (
+        ModeratorEventType.POLICY_UPDATED
+    )
+
+
 ModeratorInboundEvent = Annotated[
     ModeratorStartEvent | ModeratorStopEvent | ModeratorPingEvent | ModeratorPongEvent,
     Field(discriminator="type"),
@@ -68,6 +75,7 @@ ModeratorEventUnion = Annotated[
         | ModeratorStoppedEvent
         | ModeratorPingEvent
         | ModeratorPongEvent
+        | ModeratorPolicyUpdatedEvent
     ),
     Field(discriminator="type"),
 ]

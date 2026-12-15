@@ -7,6 +7,7 @@ import pytest
 
 from config import KAFKA_MODERATOR_EVENTS_TOPIC
 from event.publisher import EventPublisher
+from moderator.enums import ModeratorPlatform
 from moderator.event import (
     ModeratorPingEvent,
     ModeratorStartEvent,
@@ -33,7 +34,9 @@ async def test_moderator_control_publishes_owned_moderator_event(
     db_sess = AsyncMock()
     db_sess.scalar.return_value = SimpleNamespace(
         id=moderator_id,
-        community_id=uuid.uuid4(),
+        platform=ModeratorPlatform.DISCORD,
+        platform_community_id="community-1",
+        community_policy="Be nice.",
         name="Moderator",
         action_config={},
         status="offline",

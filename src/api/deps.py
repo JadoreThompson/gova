@@ -4,7 +4,6 @@ from argon2 import PasswordHasher
 from fastapi import Depends, Request
 
 from auth.service import AuthService
-from community.service import CommunityService
 from config import JWT_COOKIE_ALIAS
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
 from moderator.service.moderator import ModeratorService
@@ -37,12 +36,6 @@ def get_moderator_service(
     event_publisher: EventPublisher = Depends(get_event_publisher),
 ) -> ModeratorService:
     return _get_or_create_object(ModeratorService, event_publisher)
-
-
-def get_community_service(
-    moderator_service: ModeratorService = Depends(get_moderator_service),
-) -> CommunityService:
-    return _get_or_create_object(CommunityService, moderator_service)
 
 
 def get_jwt_service() -> JWTService:
