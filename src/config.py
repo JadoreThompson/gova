@@ -33,6 +33,12 @@ KAFKA_MODERATOR_EVENTS_TOPIC = os.environ.get(
 KAFKA_MODERATOR_EVENTS_GROUP_ID = os.environ.get(
     "KAFKA_MODERATOR_EVENTS_GROUP_ID", "moderator-manager"
 )
+KAFKA_CHANNEL_MESSAGES_TOPIC = os.environ.get(
+    "KAFKA_CHANNEL_MESSAGES_TOPIC", "channel_messages"
+)
+KAFKA_CHANNEL_MESSAGES_GROUP_ID = os.environ.get(
+    "KAFKA_CHANNEL_MESSAGES_GROUP_ID", "moderator-consumer"
+)
 
 
 # Redis
