@@ -4,18 +4,15 @@ import logging
 import discord
 
 from moderator.enums import ModeratorPlatform
-from config import DISCORD_BOT_TOKEN, KAFKA_MODERATOR_EVENTS_TOPIC
+from config import DISCORD_BOT_TOKEN
 from core.db.session import get_db_session
-from event.publisher import AIOKafkaEventPublisher
-from moderator.conversation.manager import ConversationManager
-from moderator.service.discord import DiscordModeratorService
-from moderator.enums import ModeratorStatus
-from moderator.event import ModeratorStartedEvent
+from event.publisher import EventPublisher
 from moderator.pipeline.base import IngestionPipeline
 from moderator.registry import ModeratorRegistry
 from moderator.service.assignment import ModeratorWorkerAssignmentService
 from moderator.service.manager import ModeratorManagerService
 from moderator.service.moderator import ModeratorService
+from moderator.service.schema import ChannelMessage
 
 
 class DiscordIngestionPipeline(IngestionPipeline):
@@ -27,7 +24,7 @@ class DiscordIngestionPipeline(IngestionPipeline):
         moderator_worker_assignment_service: ModeratorWorkerAssignmentService,
         moderator_manager_service: ModeratorManagerService,
         registry: ModeratorRegistry,
-        event_publisher: AIOKafkaEventPublisher,
+        event_publisher: EventPublisher,
         worker_id: str | None = None,
     ) -> None:
         self._client = client
@@ -83,17 +80,14 @@ class DiscordIngestionPipeline(IngestionPipeline):
         @self._client.event
         async def on_message(message: discord.Message) -> None:
             """
-            Retrieve moderator from registry, if missing create it.
-            Modertor processes message
+            Transform the Discord message into the platform-agnostic model and
+            publish it to Kafka for centralized moderation.
             """
-            guild = message.guild
-            if guild is None:
+            if message.guild is None:
                 return
 
-            moderator = self._registry.get_by_platform_community(
-                self._platform, str(guild.id)
-            )
-            await moderator.process_message(message)
+            channel_message = ChannelMessage.from_discord_message(message)
+            await self._event_publisher.publish_channel_message(channel_message)
 
     def _ensure_worker_id(self):
         if not self._worker_id:
