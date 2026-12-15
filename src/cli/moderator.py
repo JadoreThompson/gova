@@ -58,7 +58,6 @@ def worker(id, capacity, host, port, platform, heartbeat_interval):
         registry=registry,
         event_publisher=event_publisher,
     )
-
     worker = ModeratorWorker(
         id=id,
         capacity=capacity,

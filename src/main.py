@@ -1,5 +1,6 @@
 import click
 
+from cli.consumer import channel_messages
 from cli.db import db
 from cli.moderator import moderator
 from cli.outbox import outbox
@@ -10,6 +11,7 @@ def cli() -> None:
     pass
 
 
+cli.add_command(channel_messages)
 cli.add_command(db)
 cli.add_command(moderator)
 cli.add_command(outbox)
