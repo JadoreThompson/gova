@@ -4,9 +4,9 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from auth.enums import TwitchSubscriptionStatus
+from auth.enums import PasswordResetPurpose, TwitchSubscriptionStatus
 from auth.model import PlatformToken, TwitchSubscription
 from moderator.enums import ModeratorPlatform
 
@@ -20,6 +20,35 @@ class LoginRequest(BaseModel):
         str,
         StringConstraints(min_length=1),
     ] = Field(..., min_length=3)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: Annotated[
+        str,
+        StringConstraints(min_length=1, strip_whitespace=True),
+    ] = Field(..., min_length=3)
+
+
+class ResetPasswordRequest(BaseModel):
+    password: Annotated[
+        str,
+        StringConstraints(min_length=1),
+    ] = Field(..., min_length=3)
+    confirm_password: Annotated[
+        str,
+        StringConstraints(min_length=1),
+    ] = Field(..., min_length=3)
+
+    @model_validator(mode="after")
+    def passwords_match(self) -> "ResetPasswordRequest":
+        if self.password != self.confirm_password:
+            raise ValueError("Passwords do not match")
+        return self
+
+
+class PasswordResetSession(BaseModel):
+    user_id: uuid.UUID
+    purpose: PasswordResetPurpose
 
 
 class TwitchOAuthUrlResponse(BaseModel):

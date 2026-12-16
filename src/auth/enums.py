@@ -6,3 +6,7 @@ class TwitchSubscriptionStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class PasswordResetPurpose(str, Enum):
+    FORGOT_PASSWORD = "forgot_password"

@@ -93,6 +93,15 @@ APP_ALLOWED_HEADERS = os.environ["APP_ALLOWED_HEADERS"].split(",")
 APP_ALLOWED_METHODS = os.environ["APP_ALLOWED_METHODS"].split(",")
 APP_ALLOW_CREDENTIALS = os.environ["APP_ALLOW_CREDENTIALS"] == "1"
 
+# Frontend / Password Reset
+FRONTEND_BASE_URL = os.environ.get(
+    "FRONTEND_BASE_URL",
+    os.environ.get("FRONTEND_URL", "http://localhost:3000"),
+).rstrip("/")
+PASSWORD_RESET_EXPIRY_SECS = int(
+    os.environ.get("PASSWORD_RESET_EXPIRY_SECS", "900")
+)
+
 
 # Email
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")

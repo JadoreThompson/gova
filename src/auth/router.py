@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Cookie, Depends, Response, status
+from fastapi import APIRouter, Cookie, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import depends_jwt, get_auth_service, get_twitch_auth_service
@@ -6,7 +6,12 @@ from config import JWT_COOKIE_ALIAS
 from core.db.session import get_db_session_dep
 from security.jwt.schema import JWTPayload
 from .exception import InvalidCredentialsException, TwitchAuthException
-from .schema import LoginRequest, TwitchOAuthUrlResponse
+from .schema import (
+    ForgotPasswordRequest,
+    LoginRequest,
+    ResetPasswordRequest,
+    TwitchOAuthUrlResponse,
+)
 from .service import AuthService, TwitchAuthService
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
@@ -35,6 +40,25 @@ async def logout(
         raise InvalidCredentialsException()
 
     await service.logout(token, db_sess, response)
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    body: ForgotPasswordRequest,
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: AuthService = Depends(get_auth_service),
+):
+    await service.forgot_password(body, db_sess)
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_password(
+    body: ResetPasswordRequest,
+    token: str = Query(..., min_length=1),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: AuthService = Depends(get_auth_service),
+):
+    await service.reset_password(token, body, db_sess)
 
 
 @router.get("/twitch/oauth/url", response_model=TwitchOAuthUrlResponse)

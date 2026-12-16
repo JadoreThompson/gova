@@ -9,6 +9,16 @@ class InvalidCredentialsException(Exception):
         super().__init__("Invalid credentials")
 
 
+class InvalidPasswordResetTokenException(Exception):
+    def __init__(self, message: str = "Invalid or expired password reset token"):
+        super().__init__(message)
+
+
+class PasswordMismatchException(Exception):
+    def __init__(self):
+        super().__init__("Passwords do not match")
+
+
 class TwitchAuthException(Exception):
     def __init__(self, message: str = "Twitch authentication failed"):
         super().__init__(message)
@@ -19,6 +29,14 @@ class AuthExceptionHandler(ExceptionHandler):
         InvalidCredentialsException: HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
+        ),
+        InvalidPasswordResetTokenException: HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token",
+        ),
+        PasswordMismatchException: HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Passwords do not match",
         ),
         JwtException: HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

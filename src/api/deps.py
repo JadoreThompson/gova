@@ -2,9 +2,13 @@ from typing import Type, TypeVar, cast
 
 from argon2 import PasswordHasher
 from fastapi import Depends, Request
+from redis.asyncio import Redis
 
 from auth.service import AuthService, TwitchAuthService
 from config import JWT_COOKIE_ALIAS
+from core.email.base import EmailService
+from core.email.brevo import BrevoEmailService
+from core.redis.client import RedisClientFactory
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
 from moderator.service.moderator import ModeratorService
 from security.jwt.exception import JwtException
@@ -42,11 +46,27 @@ def get_jwt_service() -> JWTService:
     return _get_or_create_object(JWTService)
 
 
+def get_email_service() -> EmailService:
+    return _get_or_create_object(BrevoEmailService)
+
+
+def get_redis_client() -> Redis:
+    return RedisClientFactory.create()
+
+
 def get_auth_service(
     user_service: UserService = Depends(get_user_service),
     jwt_service: JWTService = Depends(get_jwt_service),
+    email_service: EmailService = Depends(get_email_service),
+    redis_client: Redis = Depends(get_redis_client),
 ) -> AuthService:
-    return _get_or_create_object(AuthService, user_service, jwt_service)
+    return _get_or_create_object(
+        AuthService,
+        user_service,
+        jwt_service,
+        email_service,
+        redis_client,
+    )
 
 
 def get_twitch_auth_service(
