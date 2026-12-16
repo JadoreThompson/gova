@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime
 from enum import Enum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from lib.util import get_datetime
 from moderator.action.discord import DiscordAction
+from moderator.action.twitch import TwitchAction
+from moderator.enums import ModeratorPlatform
 
 
 class ModeratorEventType(str, Enum):
@@ -25,10 +27,42 @@ class ModeratorEvent(BaseModel):
     timestamp: datetime = Field(default_factory=get_datetime)
 
 
+_discord_action_adapter = TypeAdapter(DiscordAction)
+_twitch_action_adapter = TypeAdapter(TwitchAction)
+
+
 class ModeratorActionEvent(ModeratorEvent):
     type: Literal[ModeratorEventType.ACTION] = ModeratorEventType.ACTION
-    action: DiscordAction
-    message_id: int
+    platform: ModeratorPlatform = ModeratorPlatform.DISCORD
+    action: DiscordAction | TwitchAction
+    message_id: str | int
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_action_for_platform(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        if "action" not in data:
+            return data
+
+        platform_value = data.get("platform", ModeratorPlatform.DISCORD)
+        try:
+            platform = (
+                platform_value
+                if isinstance(platform_value, ModeratorPlatform)
+                else ModeratorPlatform(platform_value)
+            )
+        except ValueError:
+            platform = ModeratorPlatform.DISCORD
+
+        adapter = (
+            _twitch_action_adapter
+            if platform == ModeratorPlatform.TWITCH
+            else _discord_action_adapter
+        )
+        coerced = dict(data)
+        coerced["action"] = adapter.validate_python(data["action"])
+        return coerced
 
 
 class ModeratorStartEvent(ModeratorEvent):
