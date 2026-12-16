@@ -52,12 +52,10 @@ async def twitch_oauth_url(
 @router.get("/twitch/oauth/callback", status_code=status.HTTP_204_NO_CONTENT)
 async def twitch_oauth_callback(
     code: str,
-    state: str | None = None,
+    state: str,
     jwt: JWTPayload = Depends(depends_jwt),
     db_sess: AsyncSession = Depends(get_db_session_dep),
     service: TwitchAuthService = Depends(get_twitch_auth_service),
 ):
-    if state is not None and state != str(jwt.sub):
-        raise TwitchAuthException("Invalid OAuth state")
-
+    # TODO: Validate state parameter
     await service.connect(jwt.sub, code, db_sess)
