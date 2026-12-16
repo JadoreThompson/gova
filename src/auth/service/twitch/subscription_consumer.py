@@ -71,7 +71,6 @@ class TwitchSubscriptionConsumer:
         return self._interval
 
     async def start(self) -> None:
-        await self._eventsub_service.ensure_conduit()
         await self._kafka_consumer.start()
 
     async def stop(self) -> None:

@@ -9,7 +9,7 @@ from config import (
     TWITCH_APP_ACCESS_TOKEN,
     TWITCH_BOT_ID,
     TWITCH_CLIENT_ID,
-    TWITCH_CONDUIT_SHARD_COUNT,
+    TWITCH_CONDUIT_ID,
 )
 
 TWITCH_USERS_URL = "https://api.twitch.tv/helix/users"
@@ -25,6 +25,7 @@ class TwitchEventSubService:
     def __init__(
         self,
         *,
+        conduit_id: str = TWITCH_CONDUIT_ID,
         app_token: str = TWITCH_APP_ACCESS_TOKEN,
         bot_id: str | None = TWITCH_BOT_ID,
         client_id: str = TWITCH_CLIENT_ID,
@@ -34,12 +35,8 @@ class TwitchEventSubService:
         self._bot_id = bot_id
         self._client_id = client_id
         self._session = session
-        self._conduit_id: str | None = None
+        self._conduit_id = conduit_id
         self._logger = logging.getLogger(self.__class__.__name__)
-
-    @property
-    def conduit_id(self) -> str | None:
-        return self._conduit_id
 
     @asynccontextmanager
     async def _client(self) -> AsyncIterator[aiohttp.ClientSession]:
@@ -62,60 +59,13 @@ class TwitchEventSubService:
             "Client-Id": self._client_id,
         }
 
-    async def ensure_conduit(self) -> str:
-        """Fetch the app's EventSub conduit or create one on startup."""
-        if self._conduit_id is not None:
-            return self._conduit_id
-        self._require_app_token()
-        async with self._client() as client:
-            self._conduit_id = await self._ensure_conduit(
-                client, self._app_token
-            )
-        return self._conduit_id
-
-    async def get_or_create_conduit(self) -> str:
-        return await self.ensure_conduit()
-
-    async def _ensure_conduit(
-        self, client: aiohttp.ClientSession, app_token: str
-    ) -> str:
-        async with client.get(
-            TWITCH_EVENTSUB_CONDUITS_URL,
-            headers=self._headers(app_token),
-        ) as response:
-            response.raise_for_status()
-            data = (await response.json()).get("data", [])
-
-        if data:
-            conduit_id = data[0]["id"]
-            self._logger.info("Using existing EventSub conduit '%s'", conduit_id)
-            return conduit_id
-
-        async with client.post(
-            TWITCH_EVENTSUB_CONDUITS_URL,
-            headers=self._headers(app_token),
-            json={"shard_count": TWITCH_CONDUIT_SHARD_COUNT},
-        ) as response:
-            response.raise_for_status()
-            data = (await response.json()).get("data", [])
-
-        if not data:
-            raise RuntimeError("Twitch returned no conduit for the create request")
-        conduit_id = data[0]["id"]
-        self._logger.info("Created EventSub conduit '%s'", conduit_id)
-        return conduit_id
-
-    async def subscribe_chat_message(
-        self, user_token: str
-    ) -> TwitchChatSubscription:
+    async def subscribe_chat_message(self, user_token: str) -> TwitchChatSubscription:
         """Create the channel.chat.message subscription over the conduit."""
         if not self._bot_id:
             raise RuntimeError(
                 "TWITCH_BOT_ID is not set; cannot create the chat message subscription"
             )
         self._require_app_token()
-        if self._conduit_id is None:
-            await self.ensure_conduit()
 
         async with self._client() as client:
             broadcaster_id = await self._fetch_broadcaster_id(client, user_token)

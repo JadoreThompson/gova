@@ -45,7 +45,6 @@ class FakeKafkaConsumer:
 
 class FakeEventSubService:
     def __init__(self):
-        self.ensure_conduit_calls = 0
         self.subscribed_tokens = []
         self.cancelled_ids = []
         self.active = 0
@@ -53,10 +52,6 @@ class FakeEventSubService:
         self.both_started = asyncio.Event()
         self.wait_for_peer = False
         self.raise_for = set()
-
-    async def ensure_conduit(self):
-        self.ensure_conduit_calls += 1
-        return "conduit-id"
 
     async def subscribe_chat_message(self, user_token):
         self.subscribed_tokens.append(user_token)
@@ -220,24 +215,11 @@ async def test_collect():
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_start():
-    order = []
-
-    class RecordingEventSub(FakeEventSubService):
-        async def ensure_conduit(self):
-            order.append("conduit")
-            return "conduit-id"
-
-    class RecordingKafka(FakeKafkaConsumer):
-        async def start(self):
-            order.append("kafka")
-            await super().start()
-
-    fake_kafka = RecordingKafka()
+    fake_kafka = FakeKafkaConsumer()
     consumer = TwitchSubscriptionConsumer(
-        fake_kafka, RecordingEventSub(), batch_size=1, interval=0.1
+        fake_kafka, FakeEventSubService(), batch_size=1, interval=0.1
     )
     await consumer.start()
-    assert order == ["conduit", "kafka"]
     assert fake_kafka.started is True
 
 
