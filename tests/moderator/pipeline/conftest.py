@@ -60,17 +60,13 @@ def db_session(monkeypatch):
     return db_sess
 
 
-def _build_pipeline(
-    client, moderator_manager_service, registry, event_publisher, worker_id
-):
+def _build_pipeline(client, moderator_manager_service, registry, event_publisher):
     return DiscordIngestionPipeline(
         client=client,
         moderator_service=MagicMock(),
-        moderator_worker_assignment_service=MagicMock(),
         moderator_manager_service=moderator_manager_service,
         registry=registry,
         event_publisher=event_publisher,
-        worker_id=worker_id,
     )
 
 
@@ -83,22 +79,6 @@ async def pipeline(
         moderator_manager_service,
         registry,
         event_publisher,
-        "test-worker",
-    )
-    await pipeline.run()
-    return pipeline
-
-
-@pytest_asyncio.fixture(loop_scope="session")
-async def pipeline_without_worker_id(
-    discord_client, moderator_manager_service, registry, event_publisher
-):
-    pipeline = _build_pipeline(
-        discord_client,
-        moderator_manager_service,
-        registry,
-        event_publisher,
-        None,
     )
     await pipeline.run()
     return pipeline

@@ -7,11 +7,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints
 
 from moderator.enums import ModeratorPlatform, ModeratorStatus
-from moderator.model import (
-    ModeratorWorker,
-    ModeratorWorkerAssignment,
-    Moderator,
-)
+from moderator.model import Moderator
 
 
 class ModeratorCreate(BaseModel):
@@ -58,50 +54,4 @@ class ModeratorResponse(BaseModel):
             action_config=moderator.action_config,
             status=moderator.status,
             created_at=moderator.created_at,
-        )
-
-
-class ModeratorWorkerCreate(BaseModel):
-    id: str = Field(min_length=1)
-    host: str = Field(min_length=1)
-    port: int = Field(ge=1, le=65535)
-    capacity: int = Field(ge=1)
-    platform: ModeratorPlatform = ModeratorPlatform.DISCORD
-
-
-class ModeratorWorkerResponse(BaseModel):
-    id: str
-    platform: ModeratorPlatform
-    host: str
-    port: int
-    count: int
-    capacity: int
-    last_heartbeat: int
-
-    @classmethod
-    def from_model(cls, worker: ModeratorWorker) -> "ModeratorWorkerResponse":
-        return cls(
-            id=worker.id,
-            platform=worker.platform,
-            host=worker.host,
-            port=worker.port,
-            count=worker.count,
-            capacity=worker.capacity,
-            last_heartbeat=worker.last_heartbeat,
-        )
-
-
-class ModeratorWorkerAssignmentResponse(BaseModel):
-    id: uuid.UUID
-    moderator_id: uuid.UUID
-    worker_id: str
-
-    @classmethod
-    def from_model(
-        cls, assignment: ModeratorWorkerAssignment
-    ) -> "ModeratorWorkerAssignmentResponse":
-        return cls(
-            id=assignment.id,
-            moderator_id=assignment.moderator_id,
-            worker_id=assignment.worker_id,
         )

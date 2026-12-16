@@ -5,7 +5,7 @@ import pytest
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_register_creates_moderator_with_manager(
-    client, worker, moderator_manager_service, db_sess
+    client, moderator_manager_service, db_sess
 ):
     moderator_id = uuid.uuid4()
 
@@ -13,7 +13,7 @@ async def test_register_creates_moderator_with_manager(
 
     assert rsp.status_code == 200
     moderator_manager_service.create.assert_awaited_once_with(
-        moderator_id, worker.id, db_sess
+        moderator_id, db_sess
     )
     db_sess.commit.assert_awaited_once()
 

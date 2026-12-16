@@ -10,7 +10,6 @@ from moderator.enums import ModeratorPlatform
 from moderator.event import ModeratorStartedEvent
 from moderator.registry import ModeratorRegistry
 from moderator.schema import ModeratorResponse
-from moderator.service.assignment import ModeratorWorkerAssignmentService
 from moderator.service.discord import DiscordModeratorService
 from moderator.service.moderator import ModeratorService
 
@@ -19,30 +18,25 @@ class ModeratorManagerService:
     def __init__(
         self,
         moderator_service: ModeratorService,
-        moderator_worker_assignment_service: ModeratorWorkerAssignmentService,
         registry: ModeratorRegistry,
         event_publisher: EventPublisher,
     ) -> None:
         self._moderator_service = moderator_service
-        self._moderator_worker_assignment_service = moderator_worker_assignment_service
         self._registry = registry
         self._event_publisher = event_publisher
 
     async def create(
-        self, moderator_id: uuid.UUID, worker_id: str, db_sess: AsyncSession
+        self, moderator_id: uuid.UUID, db_sess: AsyncSession
     ) -> BaseModeratorService:
         """
-        Constructs the moderator instance for the given id, assigns it to the
-        worker and publishes a started event.
+        Constructs the moderator instance for the given id and publishes a
+        started event.
         """
         moderator = await self._moderator_service.get_by_id(moderator_id, db_sess)
 
         mod = self._create_moderator(moderator)
         self._registry.add(mod)
 
-        await self._moderator_worker_assignment_service.assign(
-            moderator.id, worker_id, db_sess
-        )
         await self._event_publisher.publish(
             ModeratorStartedEvent(moderator_id=moderator.id),
             KAFKA_MODERATOR_EVENTS_TOPIC,
@@ -52,10 +46,10 @@ class ModeratorManagerService:
         return mod
 
     async def create_discord(
-        self, guild_id: int, worker_id: str, db_sess: AsyncSession
+        self, guild_id: int, db_sess: AsyncSession
     ) -> DiscordModeratorService:
         """
-        Creates instance, assigns instance to worker
+        Creates moderator instance
         """
         moderator = await self._moderator_service.get_by_platform_community(
             ModeratorPlatform.DISCORD, str(guild_id), db_sess
@@ -63,9 +57,6 @@ class ModeratorManagerService:
         mod = self._create_discord_moderator(moderator)
         self._registry.add(mod)
 
-        await self._moderator_worker_assignment_service.assign(
-            moderator.id, worker_id, db_sess
-        )
         await self._event_publisher.publish(
             ModeratorStartedEvent(moderator_id=moderator.id),
             KAFKA_MODERATOR_EVENTS_TOPIC,
@@ -96,10 +87,8 @@ class ModeratorManagerService:
         self,
         platform: ModeratorPlatform,
         platform_community_id: str,
-        db_sess: AsyncSession,
     ) -> None:
         moderator = self._registry.get_by_platform_community(
             platform, platform_community_id
         )
         self._registry.remove(moderator.id)
-        await self._moderator_worker_assignment_service.release(moderator.id, db_sess)

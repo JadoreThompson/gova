@@ -6,13 +6,7 @@ from httpx import ASGITransport, AsyncClient
 
 from core.db.session import get_db_session_dep
 from moderator.service.manager import ModeratorManagerService
-from moderator.service.worker import ModeratorWorkerService
 from .util import make_worker
-
-
-@pytest.fixture
-def moderator_worker_service():
-    return AsyncMock(spec=ModeratorWorkerService)
 
 
 @pytest.fixture
@@ -26,9 +20,8 @@ def db_sess():
 
 
 @pytest.fixture
-def worker(moderator_worker_service, moderator_manager_service):
+def worker(moderator_manager_service):
     worker = make_worker(
-        moderator_worker_service=moderator_worker_service,
         moderator_manager_service=moderator_manager_service,
     )
     worker._assign_routes()

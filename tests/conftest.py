@@ -30,8 +30,6 @@ from core.db.model import Base
 from core.db.session import get_db_session_sync
 from security.jwt.service import JWTService
 from moderator.service.moderator import ModeratorService
-from moderator.service.assignment import ModeratorWorkerAssignmentService
-from moderator.service.worker import ModeratorWorkerService
 from tests.perf.flags import PERF_ENV_VAR, is_seeding, perf_enabled, real_llm_enabled
 from user.service import UserService
 
@@ -133,18 +131,6 @@ async def kafka_event_publisher():
 @pytest.fixture
 def moderator_service(kafka_event_publisher):
     return ModeratorService(kafka_event_publisher)
-
-
-@pytest.fixture
-def moderator_worker_service():
-    return ModeratorWorkerService()
-
-
-@pytest.fixture
-def moderator_worker_assignment_service(moderator_worker_service, moderator_service):
-    return ModeratorWorkerAssignmentService(
-        moderator_worker_service, moderator_service
-    )
 
 
 @pytest.fixture

@@ -9,7 +9,6 @@ from core.db.session import get_db_session
 from event.publisher import EventPublisher
 from moderator.pipeline.base import IngestionPipeline
 from moderator.registry import ModeratorRegistry
-from moderator.service.assignment import ModeratorWorkerAssignmentService
 from moderator.service.manager import ModeratorManagerService
 from moderator.service.moderator import ModeratorService
 from moderator.service.schema import ChannelMessage
@@ -21,26 +20,17 @@ class DiscordIngestionPipeline(IngestionPipeline):
         self,
         client: discord.Client,
         moderator_service: ModeratorService,
-        moderator_worker_assignment_service: ModeratorWorkerAssignmentService,
         moderator_manager_service: ModeratorManagerService,
         registry: ModeratorRegistry,
         event_publisher: EventPublisher,
-        worker_id: str | None = None,
     ) -> None:
         self._client = client
         self._moderator_service = moderator_service
-        self._moderator_worker_assignment_service = moderator_worker_assignment_service
         self._moderator_manager_service = moderator_manager_service
         self._registry = registry
         self._event_publisher = event_publisher
-        self._worker_id = worker_id
         self._platform = ModeratorPlatform.DISCORD
         self._logger = logging.getLogger(self.__class__.__name__)
-
-    def set_worker_id(self, worker_id: str):
-        if self._worker_id:
-            raise ValueError("Cannot reassign value for worker id")
-        self._worker_id = worker_id
 
     async def run(self):
         self._assign_events()
@@ -59,23 +49,20 @@ class DiscordIngestionPipeline(IngestionPipeline):
         @self._client.event
         async def on_guild_join(guild: discord.Guild) -> None:
             """Retrieve moderator from registry, if missing create it."""
-            self._ensure_worker_id()
             async with get_db_session() as db_sess:
                 await self._moderator_manager_service.create_discord(
-                    guild.id, self._worker_id, db_sess
+                    guild.id, db_sess
                 )
                 await db_sess.commit()
 
         @self._client.event
         async def on_guild_leave(guild: discord.Guild) -> None:
             """
-            Remove moderator from registry and unassign
+            Remove moderator from registry
             """
-            async with get_db_session() as db_sess:
-                await self._moderator_manager_service.destroy(
-                    self._platform, str(guild.id), db_sess
-                )
-                await db_sess.commit()
+            await self._moderator_manager_service.destroy(
+                self._platform, str(guild.id)
+            )
 
         @self._client.event
         async def on_message(message: discord.Message) -> None:
@@ -88,7 +75,3 @@ class DiscordIngestionPipeline(IngestionPipeline):
 
             channel_message = ChannelMessage.from_discord_message(message)
             await self._event_publisher.publish_channel_message(channel_message)
-
-    def _ensure_worker_id(self):
-        if not self._worker_id:
-            raise ValueError("Worker id is not set")
