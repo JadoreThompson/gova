@@ -1,9 +1,3 @@
-<!-- <p align="center">
-  <img src="docs/gova-logo-2.png" alt="Gova logo" height="540">
-</p> -->
-
-<!-- <h1 align="left">Gova</h1> -->
-
 # Gova
 
 **Gova is your AI-powered community moderator, keeping your community clean in real time.**
