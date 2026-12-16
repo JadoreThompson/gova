@@ -41,8 +41,7 @@ async def test_on_chat_message_publishes_platform_agnostic_message():
     event_publisher.publish_channel_message = AsyncMock()
     pipeline = TwitchIngestionPipeline(
         client=client,
-        event_publisher=event_publisher,
-        conduit_id="conduit-1",
+        event_publisher=event_publisher
     )
     await pipeline.run()
     on_chat_message = client.listeners["event_message"]
@@ -76,8 +75,7 @@ async def test_on_chat_message_includes_reply_parent():
     event_publisher.publish_channel_message = AsyncMock()
     pipeline = TwitchIngestionPipeline(
         client=client,
-        event_publisher=event_publisher,
-        conduit_id="conduit-1",
+        event_publisher=event_publisher
     )
     await pipeline.run()
     on_chat_message = client.listeners["event_message"]
