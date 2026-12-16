@@ -4,9 +4,7 @@ import logging
 from aiokafka import AIOKafkaConsumer, ConsumerRecord
 from pydantic import ValidationError
 
-from config import KAFKA_CHANNEL_MESSAGES_GROUP_ID, KAFKA_CHANNEL_MESSAGES_TOPIC
 from core.db.session import get_db_session
-from event.kafka import AIOKafkaConsumerFactory
 from event.publisher import EventPublisher
 from moderator.adapter.base import PlatformAdapter
 from moderator.service.base import BaseModeratorService
@@ -17,6 +15,7 @@ from moderator.schema import ModeratorResponse
 from moderator.service.discord import DiscordModeratorService
 from moderator.service.moderator import ModeratorService
 from moderator.service.schema import ChannelMessage
+from moderator.service.twitch import TwitchModeratorService
 
 
 class ChannelMessageConsumer:
@@ -25,14 +24,11 @@ class ChannelMessageConsumer:
     def __init__(
         self,
         registry: ModeratorRegistry,
-        discord_adapter: PlatformAdapter | None = None,
-        twitch_adapter: PlatformAdapter | None = None,
-        kafka_consumer: AIOKafkaConsumer | None = None,
-        *,
-        moderator_service: ModeratorService | None = None,
-        event_publisher: EventPublisher | None = None,
-        topic: str = KAFKA_CHANNEL_MESSAGES_TOPIC,
-        group_id: str = KAFKA_CHANNEL_MESSAGES_GROUP_ID,
+        discord_adapter: PlatformAdapter,
+        twitch_adapter: PlatformAdapter,
+        kafka_consumer: AIOKafkaConsumer,
+        moderator_service: ModeratorService,
+        event_publisher: EventPublisher,
         batch_size: int = 100,
         interval: float = 1.0,
     ) -> None:
@@ -47,19 +43,9 @@ class ChannelMessageConsumer:
         self._kafka_consumer = kafka_consumer
         self._moderator_service = moderator_service
         self._event_publisher = event_publisher
-        self._topic = topic
-        self._group_id = group_id
         self._batch_size = batch_size
         self._interval = interval
         self._logger = logging.getLogger(self.__class__.__name__)
-
-    @property
-    def topic(self) -> str:
-        return self._topic
-
-    @property
-    def group_id(self) -> str:
-        return self._group_id
 
     @property
     def batch_size(self) -> int:
@@ -69,21 +55,9 @@ class ChannelMessageConsumer:
     def interval(self) -> float:
         return self._interval
 
-    def _ensure_consumer(self) -> AIOKafkaConsumer:
-        if self._kafka_consumer is None:
-            self._kafka_consumer = AIOKafkaConsumerFactory.create(
-                self._topic,
-                self._group_id,
-                auto_offset_reset="earliest",
-            )
-        return self._kafka_consumer
-
     async def load_moderators_for_messages(
         self, messages: list[ChannelMessage]
     ) -> int:
-        if self._moderator_service is None:
-            return 0
-
         missing: list[tuple[ModeratorPlatform, str]] = []
         seen: set[tuple[ModeratorPlatform, str]] = set()
         for message in messages:
@@ -125,10 +99,6 @@ class ChannelMessageConsumer:
         self, moderator: ModeratorResponse
     ) -> BaseModeratorService:
         if moderator.platform == ModeratorPlatform.DISCORD:
-            if self._event_publisher is None:
-                raise ValueError(
-                    "event_publisher is required to construct platform moderators"
-                )
             return DiscordModeratorService(
                 id=moderator.id,
                 conversation_manager=ConversationManager(),
@@ -136,13 +106,14 @@ class ChannelMessageConsumer:
                 policy=moderator.community_policy,
                 event_publisher=self._event_publisher,
             )
+        if moderator.platform == ModeratorPlatform.TWITCH:
+            return TwitchModeratorService(
+                id=moderator.id,
+                channel_id=moderator.platform_community_id,
+                policy=moderator.community_policy,
+                event_publisher=self._event_publisher,
+            )
         raise ValueError(f"Unsupported platform: {moderator.platform}")
-
-    async def start(self) -> None:
-        await self._ensure_consumer().start()
-
-    async def stop(self) -> None:
-        await self._ensure_consumer().stop()
 
     async def handle_message(self, message: ChannelMessage) -> None:
         try:
@@ -190,8 +161,7 @@ class ChannelMessageConsumer:
             return None
 
     async def process_messages(self) -> int:
-        consumer = self._ensure_consumer()
-        result = await consumer.getmany(
+        result = await self._kafka_consumer.getmany(
             timeout_ms=max(1, int(self._interval * 1000)),
             max_records=self._batch_size,
         )
@@ -211,15 +181,11 @@ class ChannelMessageConsumer:
         for message in messages:
             await self.handle_message(message)
 
-        await consumer.commit()
+        await self._kafka_consumer.commit()
         return len(messages)
 
     async def run(self) -> None:
-        await self.start()
-        try:
-            while True:
-                processed = await self.process_messages()
-                if processed == 0:
-                    await asyncio.sleep(self._interval)
-        finally:
-            await self.stop()
+        while True:
+            processed = await self.process_messages()
+            if processed == 0:
+                await asyncio.sleep(self._interval)
