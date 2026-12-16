@@ -7,7 +7,7 @@ from redis.asyncio import Redis
 from auth.service import AuthService, TwitchAuthService
 from config import JWT_COOKIE_ALIAS
 from core.email.base import EmailService
-from core.email.brevo import BrevoEmailService
+from core.email.factory import create_email_service
 from core.redis.client import RedisClientFactory
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
 from moderator.service.moderator import ModeratorService
@@ -47,7 +47,7 @@ def get_jwt_service() -> JWTService:
 
 
 def get_email_service() -> EmailService:
-    return _get_or_create_object(BrevoEmailService)
+    return _get_or_create_object(create_email_service)
 
 
 def get_redis_client() -> Redis:

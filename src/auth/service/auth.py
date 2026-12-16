@@ -22,7 +22,7 @@ from auth.schema import (
 )
 from config import FRONTEND_BASE_URL, PASSWORD_RESET_EXPIRY_SECS
 from core.email.base import EmailService
-from core.email.brevo import BrevoEmailService
+from core.email.factory import create_email_service
 from core.redis.client import RedisClientFactory
 from security.jwt.service import JWTService
 from user.exception import UserNotFoundException
@@ -172,7 +172,7 @@ class AuthService:
 
     def _get_email_service(self) -> EmailService:
         if self._email_service is None:
-            self._email_service = BrevoEmailService()
+            self._email_service = create_email_service()
         return self._email_service
 
     def _build_reset_password_url(self, token: str) -> str:

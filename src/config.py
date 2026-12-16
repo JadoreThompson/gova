@@ -104,12 +104,23 @@ PASSWORD_RESET_EXPIRY_SECS = int(
 
 
 # Email
+EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "brevo").strip().lower()
+EMAIL_FROM_ADDRESS = os.environ.get("EMAIL_FROM_ADDRESS", "noreply@gova.local")
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Gova")
+
+# Brevo
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 BREVO_API_URL = os.environ.get(
     "BREVO_API_URL", "https://api.brevo.com/v3/smtp/email"
 )
-EMAIL_FROM_ADDRESS = os.environ.get("EMAIL_FROM_ADDRESS", "noreply@gova.local")
-EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Gova")
+
+# SMTP (defaults to the Mailpit container)
+SMTP_HOST = os.environ.get("SMTP_HOST", "localhost")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "1025"))
+SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "")
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+SMTP_START_TLS = os.environ.get("SMTP_START_TLS", "0") == "1"
+SMTP_TIMEOUT_SECS = float(os.environ.get("SMTP_TIMEOUT_SECS", "10"))
 
 
 # JWT Configuration
