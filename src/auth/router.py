@@ -2,14 +2,25 @@ from fastapi import APIRouter, Cookie, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import depends_jwt, get_auth_service, get_twitch_auth_service
-from config import JWT_COOKIE_ALIAS
+from config import (
+    EMAIL_VERIFICATION_RESEND_LIMIT,
+    EMAIL_VERIFICATION_RESEND_WINDOW_SECS,
+    JWT_COOKIE_ALIAS,
+)
 from core.db.session import get_db_session_dep
+from core.rate_limit import (
+    IncludedRouterRateLimiter,
+    create_redis_rate_limiter,
+    email_request_identifier,
+)
+from core.redis.client import RedisClientFactory
 from security.jwt.schema import JWTPayload
 from .exception import InvalidCredentialsException, TwitchAuthException
 from .schema import (
     ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     TwitchOAuthUrlResponse,
     VerifyEmailRequest,
@@ -20,13 +31,42 @@ from user.schema import UserResponse
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED, response_model=UserResponse)
+@router.post(
+    "/register",
+    status_code=status.HTTP_201_CREATED,
+    response_model=UserResponse,
+)
 async def register(
     body: RegisterRequest,
     db_sess: AsyncSession = Depends(get_db_session_dep),
     service: AuthService = Depends(get_auth_service),
 ):
     return await service.register(body, db_sess)
+
+
+@router.post(
+    "/resend-verification",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[
+        Depends(
+            IncludedRouterRateLimiter(
+                limiter=create_redis_rate_limiter(
+                    redis=RedisClientFactory.create(),
+                    limit=EMAIL_VERIFICATION_RESEND_LIMIT,
+                    window_secs=EMAIL_VERIFICATION_RESEND_WINDOW_SECS,
+                    key_prefix="rate_limit:resend_verification:",
+                ),
+                identifier=email_request_identifier,
+            )
+        )
+    ],
+)
+async def resend_verification(
+    body: ResendVerificationRequest,
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: AuthService = Depends(get_auth_service),
+):
+    await service.resend_verification(body, db_sess)
 
 
 @router.post("/verify-email", status_code=status.HTTP_204_NO_CONTENT)

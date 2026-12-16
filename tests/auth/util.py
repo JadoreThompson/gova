@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlparse
 from auth.schema import (
     ForgotPasswordRequest,
     RegisterRequest,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     VerifyEmailRequest,
 )
@@ -55,6 +56,10 @@ def make_register(email: str | None = None, password: str = "password-1") -> Reg
 
 def make_verify_email(code: str) -> VerifyEmailRequest:
     return VerifyEmailRequest(code=code)
+
+
+def make_resend_verification(email: str) -> ResendVerificationRequest:
+    return ResendVerificationRequest(email=email)
 
 
 def make_reset_password(

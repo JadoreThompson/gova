@@ -22,6 +22,7 @@ from auth.schema import (
     LoginRequest,
     PasswordResetSession,
     RegisterRequest,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     VerifyEmailRequest,
 )
@@ -83,6 +84,21 @@ class AuthService:
         )
         await self._send_email_verification(user)
         return user
+
+    async def resend_verification(
+        self,
+        request: ResendVerificationRequest | str,
+        db_sess: AsyncSession,
+    ) -> None:
+        email = (
+            request.email
+            if isinstance(request, ResendVerificationRequest)
+            else request
+        )
+        user = await self._user_service.find_by_email(email, db_sess)
+        if user is None or user.verified_at is not None:
+            return
+        await self._send_email_verification(user)
 
     async def verify_email(
         self,

@@ -1,3 +1,5 @@
+import uuid
+
 import httpx
 import pytest
 
@@ -82,3 +84,55 @@ async def test_login_unverified_returns_error_code(
         "code": "EMAIL_NOT_VERIFIED",
     }
     assert "set-cookie" not in response.headers
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_resend_verification_endpoint(
+    override_auth_service, email_service
+):
+    request = make_register()
+    async with _client() as client:
+        register_response = await client.post(
+            "/api/v1/auth/register",
+            json={"email": request.email, "password": request.password},
+        )
+        assert register_response.status_code == 201
+
+        response = await client.post(
+            "/api/v1/auth/resend-verification",
+            json={"email": request.email},
+        )
+
+    assert response.status_code == 202
+    assert len(email_service.sent) == 2
+    assert email_service.sent[-1].recipient == request.email
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_resend_verification_is_limited_to_five_per_day(
+    override_auth_service, redis_client
+):
+    email = f"limit-{uuid.uuid4().hex}@example.com"
+    match = f"rate_limit:resend_verification:email:{email}*"
+
+    async with _client() as client:
+        for _ in range(5):
+            response = await client.post(
+                "/api/v1/auth/resend-verification",
+                json={"email": email},
+            )
+            assert response.status_code == 202
+
+        limited = await client.post(
+            "/api/v1/auth/resend-verification",
+            json={"email": email},
+        )
+
+    assert limited.status_code == 429
+
+    keys = [key async for key in redis_client.scan_iter(match=match)]
+    assert keys
+    for key in keys:
+        ttl = await redis_client.ttl(key)
+        assert 0 < ttl <= 2 * 86400
+        await redis_client.delete(key)
