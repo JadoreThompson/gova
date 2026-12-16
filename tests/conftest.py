@@ -23,13 +23,16 @@ from config import (
     POSTGRES_PASSWORD,
     POSTGRES_PORT,
     POSTGRES_USERNAME,
+    REDIS_PASSWORD,
     REDIS_PORT,
 )
 from core.db.client import POSTGRES_ENGINE_SYNC
 from core.db.model import Base
 from core.db.session import get_db_session_sync
+from core.redis.client import RedisClientFactory
 from security.jwt.service import JWTService
 from moderator.service.moderator import ModeratorService
+from tests.auth.util import FakeEmailService
 from tests.perf.flags import PERF_ENV_VAR, is_seeding, perf_enabled, real_llm_enabled
 from user.service import UserService
 
@@ -98,7 +101,9 @@ def redis_container():
         yield
         return
 
-    with RedisContainer("redis:8").with_bind_ports(6379, REDIS_PORT) as redis:
+    with RedisContainer(
+        "redis:8", password=REDIS_PASSWORD or None
+    ).with_bind_ports(6379, REDIS_PORT) as redis:
         yield redis
 
 
@@ -155,8 +160,23 @@ def jwt_service():
 
 
 @pytest.fixture
-def auth_service(user_service, jwt_service):
-    return AuthService(user_service=user_service, jwt_service=jwt_service)
+def email_service():
+    return FakeEmailService()
+
+
+@pytest.fixture
+def redis_client():
+    return RedisClientFactory.create()
+
+
+@pytest.fixture
+def auth_service(user_service, jwt_service, email_service, redis_client):
+    return AuthService(
+        user_service=user_service,
+        jwt_service=jwt_service,
+        email_service=email_service,
+        redis_client=redis_client,
+    )
 
 
 # =============
