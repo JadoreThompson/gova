@@ -23,7 +23,7 @@ from moderator.schema import (
     ModeratorUpdate,
 )
 from moderator.service.moderator import ModeratorService
-from security.jwt.exception import JWTException
+from security.jwt.exception import JwtException
 from security.jwt.schema import JWTPayload
 from security.jwt.service import JWTService
 
@@ -155,7 +155,7 @@ async def moderator_events(
     try:
         jwt = await jwt_service.validate_jwt(token, db_sess)
         await moderator_service.get(id, jwt.sub, db_sess)
-    except (JWTException, ModeratorNotFoundException):
+    except (JwtException, ModeratorNotFoundException):
         await websocket.close(code=1008)
         return
 

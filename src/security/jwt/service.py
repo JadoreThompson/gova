@@ -16,7 +16,7 @@ from config import (
 from lib.util import get_datetime
 from user.model import User
 from user.schema import UserResponse
-from .exception import JWTException
+from .exception import JwtException
 from .schema import JWTPayload
 
 
@@ -69,14 +69,14 @@ class JWTService:
                 )
             )
         except jwt.ExpiredSignatureError:
-            raise JWTException("Token has expired")
+            raise JwtException("Token has expired")
         except jwt.InvalidTokenError:
-            raise JWTException("Invalid token")
+            raise JwtException("Invalid token")
 
     async def set_token(self, user: UserResponse, db_sess: AsyncSession) -> str:
         db_user = await db_sess.get(User, user.id)
         if db_user is None:
-            raise JWTException("User not found.")
+            raise JwtException("User not found.")
         token = self.generate_jwt(sub=user.id, em=user.email)
         db_user.jwt_token = token
         await db_sess.flush()
@@ -85,7 +85,7 @@ class JWTService:
     async def clear_token(self, user: UserResponse, db_sess: AsyncSession) -> None:
         db_user = await db_sess.get(User, user.id)
         if db_user is None:
-            raise JWTException("User not found.")
+            raise JwtException("User not found.")
         db_user.jwt_token = None
         await db_sess.flush()
 
@@ -130,7 +130,7 @@ class JWTService:
                 opened when omitted.
 
         Raises:
-            JWTException: The token is invalid, expired, or no longer current.
+            JwtException: The token is invalid, expired, or no longer current.
 
         Returns:
             JWTPayload: Original payload
@@ -138,7 +138,7 @@ class JWTService:
         payload = self.decode_jwt(token)
 
         if payload.exp < int(get_datetime().timestamp()):
-            raise JWTException("Expired token")
+            raise JwtException("Expired token")
 
         if db_sess is not None:
             await self._validate_user(payload, token, db_sess)
@@ -157,7 +157,7 @@ class JWTService:
         user = await db_sess.scalar(select(User).where(User.id == payload.sub))
 
         if user is None:
-            raise JWTException("User not found.")
+            raise JwtException("User not found.")
 
         if user.jwt_token is None or user.jwt_token != token:
-            raise JWTException("Invalid token")
+            raise JwtException("Invalid token")

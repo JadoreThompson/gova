@@ -5,7 +5,7 @@ from fastapi import Response
 
 from auth.schema import LoginRequest
 from core.db.session import get_db_session
-from security.jwt.exception import JWTException
+from security.jwt.exception import JwtException
 from user.model import User
 from user.schema import UserCreate
 
@@ -79,7 +79,7 @@ async def test_logout_clears_token_when_given_valid_token(user_service, auth_ser
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_logout_rejects_invalid_token(auth_service):
-    with pytest.raises(JWTException):
+    with pytest.raises(JwtException):
         async with get_db_session() as db_sess:
             await auth_service.logout("not-a-token", db_sess)
 
@@ -102,6 +102,6 @@ async def test_logout_rejects_stale_token(user_service, auth_service):
         )
         await db_sess.commit()
 
-    with pytest.raises(JWTException):
+    with pytest.raises(JwtException):
         async with get_db_session() as db_sess:
             await auth_service.logout(old_token, db_sess)

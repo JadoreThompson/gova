@@ -1,7 +1,7 @@
 from fastapi import HTTPException, status
 
 from core.exception import ExceptionHandler
-from security.jwt.exception import JWTException
+from security.jwt.exception import JwtException
 
 
 class InvalidCredentialsException(Exception):
@@ -20,7 +20,7 @@ class AuthExceptionHandler(ExceptionHandler):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
         ),
-        JWTException: HTTPException(
+        JwtException: HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token",
         ),

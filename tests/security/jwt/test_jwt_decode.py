@@ -4,7 +4,7 @@ from datetime import timedelta
 import pytest
 
 from lib.util import get_datetime
-from security.jwt.exception import JWTException
+from security.jwt.exception import JwtException
 
 from .util import make_service
 
@@ -20,7 +20,7 @@ def test_decode_jwt_returns_payload(jwt_service):
 
 
 def test_decode_jwt_raises_for_invalid_token(jwt_service):
-    with pytest.raises(JWTException):
+    with pytest.raises(JwtException):
         jwt_service.decode_jwt("not-a-token")
 
 
@@ -28,7 +28,7 @@ def test_decode_jwt_raises_for_token_signed_with_other_secret(jwt_service):
     other = make_service(jwt_secret="other-secret-that-is-at-least-32-bytes")
     token = other.generate_jwt(sub=uuid.uuid4(), em="user@example.com")
 
-    with pytest.raises(JWTException):
+    with pytest.raises(JwtException):
         jwt_service.decode_jwt(token)
 
 
@@ -38,5 +38,5 @@ def test_decode_jwt_raises_for_expired_token(jwt_service):
         sub=uuid.uuid4(), em="user@example.com", exp=expiry
     )
 
-    with pytest.raises(JWTException):
+    with pytest.raises(JwtException):
         jwt_service.decode_jwt(token)

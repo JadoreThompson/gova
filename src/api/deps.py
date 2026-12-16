@@ -7,7 +7,7 @@ from auth.service import AuthService, TwitchAuthService
 from config import JWT_COOKIE_ALIAS
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
 from moderator.service.moderator import ModeratorService
-from security.jwt.exception import JWTException
+from security.jwt.exception import JwtException
 from security.jwt.schema import JWTPayload
 from security.jwt.service import JWTService
 from user.service import UserService
@@ -58,6 +58,6 @@ def get_twitch_auth_service(
 async def depends_jwt(req: Request) -> JWTPayload:
     token = req.cookies.get(JWT_COOKIE_ALIAS)
     if not token:
-        raise JWTException("Authentication token is missing")
+        raise JwtException("Authentication token is missing")
 
     return await get_jwt_service().validate_jwt(token)
