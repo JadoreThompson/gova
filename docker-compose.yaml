@@ -64,6 +64,16 @@ services:
     networks:
       - gova_network
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: gova_mailpit
+    restart: always
+    ports:
+      - 1025:1025
+      - 8025:8025
+    networks:
+      - gova_network
+
 volumes:
   postgres:
   redis:

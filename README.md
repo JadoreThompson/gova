@@ -47,8 +47,9 @@ cp .env.example .env
 docker compose up -d
 ```
 
-This starts PostgreSQL, Kafka, Redis, and a Redpanda Console at
-`http://localhost:8080`.
+This starts PostgreSQL, Kafka, Redis, a Redpanda Console at
+`http://localhost:8080`, and Mailpit with its SMTP server on port `1025` and
+web UI at `http://localhost:8025`.
 
 ### 3. Create/update the database
 
