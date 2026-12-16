@@ -1,6 +1,119 @@
-# Overview
+<!-- <p align="center">
+  <img src="docs/gova-logo-2.png" alt="Gova logo" height="540">
+</p> -->
 
-Gova is your AI powered community moderator, keepign your community cleanin real time.
+<!-- <h1 align="left">Gova</h1> -->
+
+# Gova
+
+**Gova is your AI-powered community moderator, keeping your community clean in real time.**
+
+It watches chat on Discord and Twitch, evaluates messages against your community
+policy with an LLM agent, and can reply, time out, or kick bad actors. Moderators
+are managed through a REST API, run on a distributed worker pool, and emit events
+over Kafka so clients can follow moderation activity live.
+
+## Features
+
+- **AI moderation** - policy-driven agents review each message and choose actions
+  such as replying, timing out, or kicking users.
+- **Discord and Twitch** - moderation pipelines for Discord servers and Twitch
+  chat, with Twitch EventSub subscription handling.
+- **Moderator lifecycle** - create, list, update, start, stop, ping, and delete
+  moderators, including live policy updates, via the API.
+- **Human in the loop** - per-action settings can require approval before an
+  action is performed.
+- **Event-driven** - Kafka topics, an outbox poller, and WebSocket updates keep
+  the API, workers, and consumers in sync.
+
+## Tech stack
+
+- Python 3.13 and [uv](https://docs.astral.sh/uv/)
+- FastAPI and SQLAlchemy (async) with PostgreSQL
+- [pydantic-ai](https://ai.pydantic.dev) for LLM moderation agents
+- discord.py and Twitch EventSub integrations
+- Kafka for events and Redis for state
+- Alembic for database migrations
+- pytest with `testcontainers` for integration tests
+
+## How to run
+
+Install dependencies with `uv sync`. Docker must be running for the backing
+services.
+
+### 1. Configure environment
+
+```bash
+cp .env.example .env
+```
+
+### 2. Start infrastructure
+
+```bash
+docker compose up -d
+```
+
+This starts PostgreSQL, Kafka, Redis, and a Redpanda Console at
+`http://localhost:8080`.
+
+### 3. Create/update the database
+
+```bash
+uv run src/main.py db upgrade
+```
+
+This creates `alembic.ini` from the example if needed and applies all Alembic
+migrations.
+
+### 4. Start the API
+
+```bash
+uv run uvicorn api.app:app --app-dir src --reload --port 8000
+```
+
+### 5. Start workers and consumers (optional)
+
+Run these in separate terminals as needed:
+
+```bash
+# Discord server worker
+uv run src/main.py moderator worker --host 0.0.0.0 --port 8001 --platform discord
+
+# Twitch worker
+uv run src/main.py moderator worker --host 0.0.0.0 --port 8002 --platform twitch
+
+# Chat message consumer
+uv run src/main.py channel-messages --interval 5 --batch-size 500
+
+# Outbox poller (publishes queued events to Kafka)
+uv run src/main.py outbox --interval 5 --batch-size 100
+
+# Twitch EventSub subscription consumer
+uv run src/main.py twitch consumer --interval 5 --batch-size 100
+```
+
+## Run tests
+
+```bash
+uv run pytest
+```
+
+Integration tests start real PostgreSQL, Kafka, and Redis containers through
+`testcontainers`, so Docker must be running. The containers bind the ports from
+`.env`, so stop any running dev containers first:
+
+```bash
+docker compose stop
+uv run pytest
+docker compose start
+```
+
+Performance tests are opt-in. See [Performance](#performance) for the full set
+of flags:
+
+```bash
+GOVA_PERF_TESTS=1 uv run pytest tests/perf -s
+```
 
 ## Performance
 
@@ -29,7 +142,7 @@ The real-LLM run below used the 60-message samples, not the full corpus.
 
 ### Results
 
-Measured on Python 3.13.7 / pytest 9.2.0 with the real LLM, 60 messages,
+Measured on Python 3.13.7 / pytest 9.2.0 with the Cerelis-1, 60 messages,
 concurrency 8. Latency sample: mean 15.32 chars/message; throughput sample:
 mean 19.88 chars/message.
 
@@ -43,10 +156,6 @@ mean 19.88 chars/message.
 |    5 msg/min |      60 |        60 | 2.280 s | 1579.2 msg/min |           8 |
 |   10 msg/min |      60 |        60 | 2.288 s | 1573.2 msg/min |           8 |
 
-Achievable throughput is bounded by Little's Law: `concurrency / per-message
-latency`. At ~245 ms mean latency and concurrency 8 the pipeline sustains
-roughly 1.1k-1.6k messages per minute in this run.
-
 ### Tuning
 
 - Raise `GOVA_PERF_THROUGHPUT_RATES` to test heavier offered loads; in real-LLM
@@ -58,9 +167,3 @@ roughly 1.1k-1.6k messages per minute in this run.
 - Tighten `GOVA_PERF_LATENCY_BUDGET_MS` to catch latency regressions. The
   default is 250 ms for stubbed runs and 1000 ms for real-LLM runs; the measured
   real p99 of 544.50 ms leaves headroom under the latter.
-
-
-## Architecture
-
-### Scheduling
-
