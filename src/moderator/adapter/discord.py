@@ -1,6 +1,6 @@
 import discord
 
-from moderator.base import BaseModeratorService
+from moderator.service.base import BaseModeratorService
 from moderator.enums import ModeratorPlatform
 from moderator.adapter.base import PlatformAdapter
 from moderator.service.discord import DiscordModeratorService

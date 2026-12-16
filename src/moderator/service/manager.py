@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import KAFKA_MODERATOR_EVENTS_TOPIC
 from event.publisher import EventPublisher
-from moderator.base import BaseModeratorService
+from moderator.service.base import BaseModeratorService
 from moderator.conversation.manager import ConversationManager
 from moderator.enums import ModeratorPlatform
 from moderator.event import ModeratorStartedEvent

@@ -9,7 +9,7 @@ from core.db.session import get_db_session
 from event.kafka import AIOKafkaConsumerFactory
 from event.publisher import EventPublisher
 from moderator.adapter.base import PlatformAdapter
-from moderator.base import BaseModeratorService
+from moderator.service.base import BaseModeratorService
 from moderator.conversation.manager import ConversationManager
 from moderator.enums import ModeratorPlatform
 from moderator.registry import ModeratorRegistry

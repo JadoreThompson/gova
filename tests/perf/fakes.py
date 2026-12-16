@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, patch
 
 import discord
 
-from moderator.agent import EvaluationAgentOutput
+from moderator.agent.discord import EvaluationAgentOutput
 from moderator.conversation.manager import ConversationManager
 from moderator.service.discord import DiscordModeratorService
 
@@ -199,5 +199,5 @@ def evaluator_harness(*, latency_ms: float = 0.0):
             await asyncio.sleep(latency_ms / 1000.0)
         return BENIGN_EVALUATION
 
-    with patch("moderator.service.discord.evaluate_message", new=_evaluate):
+    with patch("moderator.service.discord.evaluate_discord_message", new=_evaluate):
         yield

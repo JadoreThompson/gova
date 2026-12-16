@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from moderator.base import BaseModeratorService
+from moderator.service.base import BaseModeratorService
 from moderator.enums import ModeratorPlatform
 from moderator.service.schema import ChannelMessage
 

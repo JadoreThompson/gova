@@ -16,8 +16,8 @@ from moderator.action.discord import (
     DiscordActionType,
 )
 from moderator.action.setting import ActionSettings
-from moderator.agent import evaluate_message
-from moderator.base import BaseModeratorService
+from moderator.agent.discord import evaluate_discord_message
+from moderator.service.base import BaseModeratorService
 from moderator.conversation.discord import MinifiedDiscordMessage
 from moderator.conversation.manager import ConversationManager
 from moderator.event import ModeratorActionEvent
@@ -78,7 +78,7 @@ class DiscordModeratorService(BaseModeratorService):
             MinifiedDiscordMessage.from_discord_message(msg)
             for msg in await self._get_message_conversation(message)
         ]
-        evaluation = await evaluate_message(
+        evaluation = await evaluate_discord_message(
             MinifiedDiscordMessage.from_discord_message(message),
             messages,
             self._policy,

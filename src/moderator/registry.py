@@ -1,7 +1,7 @@
 import uuid
 
 from moderator.enums import ModeratorPlatform
-from moderator.base import BaseModeratorService
+from moderator.service.base import BaseModeratorService
 
 
 class ModeratorRegistry:
