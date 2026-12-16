@@ -94,6 +94,15 @@ APP_ALLOWED_METHODS = os.environ["APP_ALLOWED_METHODS"].split(",")
 APP_ALLOW_CREDENTIALS = os.environ["APP_ALLOW_CREDENTIALS"] == "1"
 
 
+# Email
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+BREVO_API_URL = os.environ.get(
+    "BREVO_API_URL", "https://api.brevo.com/v3/smtp/email"
+)
+EMAIL_FROM_ADDRESS = os.environ.get("EMAIL_FROM_ADDRESS", "noreply@gova.local")
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Gova")
+
+
 # JWT Configuration
 JWT_COOKIE_ALIAS = os.environ["JWT_COOKIE_ALIAS"]
 JWT_ALGO = os.environ["JWT_ALGO"]
