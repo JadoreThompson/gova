@@ -5,6 +5,8 @@ from argon2.exceptions import VerificationError, VerifyMismatchError
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from lib.util import get_datetime
+
 from .exception import UserAlreadyExistsException, UserNotFoundException
 from .model import User
 from .schema import UserCreate, UserResponse, UserUpdate
@@ -42,6 +44,17 @@ class UserService:
         user = await db_sess.get(User, id)
         if user is None:
             raise UserNotFoundException()
+        return UserResponse.from_model(user)
+
+    async def mark_verified(
+        self, id: uuid.UUID, db_sess: AsyncSession
+    ) -> UserResponse:
+        user = await db_sess.get(User, id)
+        if user is None:
+            raise UserNotFoundException()
+        user.verified_at = get_datetime()
+        await db_sess.flush()
+        await db_sess.refresh(user)
         return UserResponse.from_model(user)
 
     async def find_by_email(

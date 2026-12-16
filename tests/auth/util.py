@@ -1,9 +1,15 @@
 import hashlib
+import re
 import uuid
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
-from auth.schema import ForgotPasswordRequest, ResetPasswordRequest
+from auth.schema import (
+    ForgotPasswordRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    VerifyEmailRequest,
+)
 from core.email.base import EmailService
 from user.schema import UserCreate
 
@@ -40,6 +46,17 @@ def make_forgot_password(email: str) -> ForgotPasswordRequest:
     return ForgotPasswordRequest(email=email)
 
 
+def make_register(email: str | None = None, password: str = "password-1") -> RegisterRequest:
+    return RegisterRequest(
+        email=email or f"{uuid.uuid4().hex}@example.com",
+        password=password,
+    )
+
+
+def make_verify_email(code: str) -> VerifyEmailRequest:
+    return VerifyEmailRequest(code=code)
+
+
 def make_reset_password(
     password: str = "new-password-1",
     confirm_password: str | None = None,
@@ -70,3 +87,19 @@ def reset_token_key(token: str) -> str:
 
 def reset_user_key(user_id: uuid.UUID) -> str:
     return f"auth:password_reset:user:{user_id}"
+
+
+def extract_verification_code(email: SentEmail) -> str:
+    match = re.search(r"\b(\d{6})\b", email.body)
+    if not match:
+        raise AssertionError("Verification code not found in email body")
+    return match.group(1)
+
+
+def verification_code_key(code: str) -> str:
+    code_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
+    return f"auth:email_verification:code:{code_hash}"
+
+
+def verification_user_key(user_id: uuid.UUID) -> str:
+    return f"auth:email_verification:user:{user_id}"

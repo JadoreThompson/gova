@@ -101,6 +101,9 @@ FRONTEND_BASE_URL = os.environ.get(
 PASSWORD_RESET_EXPIRY_SECS = int(
     os.environ.get("PASSWORD_RESET_EXPIRY_SECS", "900")
 )
+EMAIL_VERIFICATION_EXPIRY_SECS = int(
+    os.environ.get("EMAIL_VERIFICATION_EXPIRY_SECS", "86400")
+)
 
 
 # Email

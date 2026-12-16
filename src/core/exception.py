@@ -9,6 +9,25 @@ from fastapi import HTTPException
 from config import SRC_FOLDER
 
 
+class APIHTTPException(HTTPException):
+    """HTTPException that can carry a machine-readable error code."""
+
+    def __init__(
+        self,
+        status_code: int,
+        detail: str | None = None,
+        *,
+        code: str | None = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        super().__init__(
+            status_code=status_code,
+            detail=detail,
+            headers=dict(headers) if headers is not None else None,
+        )
+        self.code = code
+
+
 class ExceptionHandler:
     """Base class for package-level exception handlers.
 

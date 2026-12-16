@@ -1,6 +1,7 @@
 from fastapi import HTTPException, status
 
-from core.exception import ExceptionHandler
+from auth.enums import AuthErrorCode
+from core.exception import APIHTTPException, ExceptionHandler
 from security.jwt.exception import JwtException
 
 
@@ -17,6 +18,16 @@ class InvalidPasswordResetTokenException(Exception):
 class PasswordMismatchException(Exception):
     def __init__(self):
         super().__init__("Passwords do not match")
+
+
+class EmailNotVerifiedException(Exception):
+    def __init__(self):
+        super().__init__("Email not verified")
+
+
+class InvalidVerificationCodeException(Exception):
+    def __init__(self, message: str = "Invalid or expired verification code"):
+        super().__init__(message)
 
 
 class TwitchAuthException(Exception):
@@ -37,6 +48,15 @@ class AuthExceptionHandler(ExceptionHandler):
         PasswordMismatchException: HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Passwords do not match",
+        ),
+        EmailNotVerifiedException: APIHTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email not verified",
+            code=AuthErrorCode.EMAIL_NOT_VERIFIED,
+        ),
+        InvalidVerificationCodeException: HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification code",
         ),
         JwtException: HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

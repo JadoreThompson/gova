@@ -9,12 +9,33 @@ from .exception import InvalidCredentialsException, TwitchAuthException
 from .schema import (
     ForgotPasswordRequest,
     LoginRequest,
+    RegisterRequest,
     ResetPasswordRequest,
     TwitchOAuthUrlResponse,
+    VerifyEmailRequest,
 )
 from .service import AuthService, TwitchAuthService
+from user.schema import UserResponse
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
+
+
+@router.post("/register", status_code=status.HTTP_201_CREATED, response_model=UserResponse)
+async def register(
+    body: RegisterRequest,
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: AuthService = Depends(get_auth_service),
+):
+    return await service.register(body, db_sess)
+
+
+@router.post("/verify-email", status_code=status.HTTP_204_NO_CONTENT)
+async def verify_email(
+    body: VerifyEmailRequest,
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: AuthService = Depends(get_auth_service),
+):
+    await service.verify_email(body, db_sess)
 
 
 @router.post("/login")

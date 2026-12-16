@@ -37,9 +37,14 @@ class ExceptionHandlerMiddleware(BaseHTTPMiddleware):
                     content={"detail": "Internal Server Error"},
                 )
 
+            content: dict[str, object] = {"detail": http_exception.detail}
+            code = getattr(http_exception, "code", None)
+            if code is not None:
+                content["code"] = code.value if hasattr(code, "value") else code
+
             return JSONResponse(
                 status_code=http_exception.status_code,
-                content={"detail": http_exception.detail},
+                content=content,
                 headers=http_exception.headers,
             )
 

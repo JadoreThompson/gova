@@ -51,6 +51,35 @@ class PasswordResetSession(BaseModel):
     purpose: PasswordResetPurpose
 
 
+class RegisterRequest(BaseModel):
+    email: Annotated[
+        str,
+        StringConstraints(min_length=1, strip_whitespace=True),
+    ] = Field(..., min_length=3)
+    password: Annotated[
+        str,
+        StringConstraints(min_length=1),
+    ] = Field(..., min_length=3)
+
+
+class VerifyEmailRequest(BaseModel):
+    code: Annotated[
+        str,
+        StringConstraints(min_length=1, strip_whitespace=True),
+    ] = Field(..., min_length=1)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: Annotated[
+        str,
+        StringConstraints(min_length=1, strip_whitespace=True),
+    ] = Field(..., min_length=3)
+
+
+class EmailVerificationSession(BaseModel):
+    user_id: uuid.UUID
+
+
 class TwitchOAuthUrlResponse(BaseModel):
     url: str
     state: str | None = None

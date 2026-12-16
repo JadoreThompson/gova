@@ -27,6 +27,7 @@ async def _create_user_and_login(user_service, auth_service, password="password-
     request = make_create(password=password)
     async with get_db_session() as db_sess:
         user = await user_service.create(request, db_sess)
+        await user_service.mark_verified(user.id, db_sess)
         await db_sess.commit()
 
     async with get_db_session() as db_sess:

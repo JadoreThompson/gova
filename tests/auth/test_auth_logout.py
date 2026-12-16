@@ -21,7 +21,8 @@ def _make_create() -> UserCreate:
 
 async def _login(user_service, auth_service, db_sess):
     req = _make_create()
-    await user_service.create(req, db_sess)
+    user = await user_service.create(req, db_sess)
+    await user_service.mark_verified(user.id, db_sess)
     user = await auth_service.login(
         LoginRequest(email=req.email, password=req.password), db_sess
     )
