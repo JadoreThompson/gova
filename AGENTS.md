@@ -24,3 +24,4 @@ AI-powered Discord community moderator with a FastAPI backend in progress. Pytho
 ## Style
 
 - Pydantic `BaseModel` for all DTOs and LLM structured output; `async` for anything touching DB, Discord, Kafka, or the LLM.
+- httpx is used for tests, aiohttp for aplication code
