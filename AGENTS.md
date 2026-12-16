@@ -15,6 +15,7 @@ AI-powered Discord community moderator with a FastAPI backend in progress. Pytho
 - Tests target services against the real DB (fixtures in `conftest.py`), not HTTP routers.
 - Keep unit tests for manager behavior in one `test_<class>_<method>.py` file per method; use shared helpers for constructing the manager and mock external boundaries such as Kafka and database sessions.
 - Within each method's test file, cover the main successful behavior and meaningful early-return/error branches. Test private helpers through the public method that uses them unless they have meaningful independent behavior.
+- To prevent port conflicts between test containers and dev containers call `docker compose stop`. Once complete `docker compose start` to bring the containers back online.
 
 ## Layout
 
