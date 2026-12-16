@@ -29,7 +29,10 @@ class ExceptionHandlerMiddleware(BaseHTTPMiddleware):
         except Exception as exc:
             http_exception = self._resolve(exc)
             if http_exception is None:
-                raise
+                return JSONResponse(
+                    status_code=500,
+                    content={"detail": "Internal Server Error"},
+                )
 
             return JSONResponse(
                 status_code=http_exception.status_code,
