@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Cookie, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import depends_jwt, get_auth_service, get_twitch_auth_service
+from api.deps import (
+    depends_jwt,
+    get_auth_service,
+    get_discord_auth_service,
+    get_twitch_auth_service,
+)
 from config import (
     EMAIL_VERIFICATION_RESEND_LIMIT,
     EMAIL_VERIFICATION_RESEND_WINDOW_SECS,
@@ -17,6 +22,7 @@ from core.redis.client import RedisClientFactory
 from security.jwt.schema import JWTPayload
 from .exception import InvalidCredentialsException, TwitchAuthException
 from .schema import (
+    DiscordOAuthCallbackRequest,
     ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
@@ -26,6 +32,7 @@ from .schema import (
     VerifyEmailRequest,
 )
 from .service.auth import AuthService
+from .service.discord.auth import DiscordAuthService
 from .service.twitch.auth import TwitchAuthService
 from user.schema import UserResponse
 
@@ -145,3 +152,13 @@ async def twitch_oauth_callback(
 ):
     # TODO: Validate state parameter
     await service.connect(jwt.sub, code, db_sess)
+
+
+@router.post("/discord/oauth", status_code=status.HTTP_204_NO_CONTENT)
+async def discord_oauth_callback(
+    body: DiscordOAuthCallbackRequest,
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: DiscordAuthService = Depends(get_discord_auth_service),
+):
+    await service.handle_callback(body.code, jwt.sub, db_sess)

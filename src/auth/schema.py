@@ -85,6 +85,13 @@ class TwitchOAuthUrlResponse(BaseModel):
     state: str | None = None
 
 
+class DiscordOAuthCallbackRequest(BaseModel):
+    code: Annotated[
+        str,
+        StringConstraints(min_length=1, strip_whitespace=True),
+    ] = Field(..., min_length=1)
+
+
 class TwitchTokenResponse(BaseModel):
     access_token: str
     refresh_token: str

@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from redis.asyncio import Redis
 
 from auth.service.auth import AuthService
+from auth.service.discord.auth import DiscordAuthService
 from auth.service.twitch.auth import TwitchAuthService
 from config import JWT_COOKIE_ALIAS
 from core.email.base import EmailService
@@ -74,6 +75,10 @@ def get_twitch_auth_service(
     event_publisher: EventPublisher = Depends(get_event_publisher),
 ) -> TwitchAuthService:
     return _get_or_create_object(TwitchAuthService, event_publisher)
+
+
+def get_discord_auth_service() -> DiscordAuthService:
+    return _get_or_create_object(DiscordAuthService)
 
 
 async def depends_jwt(req: Request) -> JWTPayload:
