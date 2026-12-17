@@ -21,6 +21,32 @@ AI-powered Discord community moderator with a FastAPI backend in progress. Pytho
 
 - Domain packages (`auth`, `user`, `moderator`) share one shape: `model.py` (SQLAlchemy), `schema.py` (Pydantic DTOs), `service.py`, `router.py`, `exception.py`, `enums.py`. Service methods take `db_sess: AsyncSession` as the last argument and raise domain exceptions; routers don't catch them.
 
+## Packages
+
+Application code lives under `src/` (imported as top-level packages, e.g. `from user.service import UserService`).
+
+- `api` — FastAPI app, CORS/exception middleware, and DI providers (`deps.py`) for services and clients.
+- `auth` — registration/login, email verification and password reset, Discord/Twitch OAuth, platform tokens, and Twitch EventSub subscription handling/consumption.
+- `user` — user model, CRUD/password service, profile router (`/me`).
+- `moderator` — moderator domain: models/CRUD, control events, live moderator registry, and re-exports of the packages below.
+  - `moderator.action` — platform action schemas (Discord/Twitch reply, timeout, kick, ban) and approval settings.
+  - `moderator.adapter` — platform bridge that processes channel messages with moderators and executes platform calls.
+  - `moderator.agent` — pydantic-ai evaluation agents, prompts, and LLM config.
+  - `moderator.conversation` — in-memory conversation history models and manager.
+  - `moderator.pipeline` — platform ingestion pipelines from Discord/Twitch clients to Kafka messages and moderator lifecycle.
+  - `moderator.service` — moderator CRUD/control, runtime manager, platform moderator services, and channel message consumer.
+  - `moderator.worker` — per-platform FastAPI worker process running a pipeline and `/register`/`/ping` endpoints.
+- `event` — transactional outbox publisher, Kafka producer/consumer factories, and outbox poller.
+- `core` — shared infra: base exception handlers/discovery and Redis rate limiting.
+  - `core.db` — SQLAlchemy engines, async/sync session context managers, base model, column helpers.
+  - `core.email` — email service abstraction with SMTP and Brevo backends.
+  - `core.redis` — Redis client factory/singleton.
+- `security` — auth security; `security.jwt` signs/validates JWTs and manages auth cookies.
+- `social_media` — external platform clients; `social_media.twitch` wraps twitchio client creation.
+- `cli` — CLI commands for migrations, workers, consumers, and outbox polling (entry point `src/main.py`).
+- `lib` — small shared helpers (UTC datetime, UUID).
+- `config.py` — environment-driven configuration constants.
+
 ## Style
 
 - Pydantic `BaseModel` for all DTOs and LLM structured output; `async` for anything touching DB, Discord, Kafka, or the LLM.
