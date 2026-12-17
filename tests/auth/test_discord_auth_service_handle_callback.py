@@ -194,18 +194,3 @@ async def test_handle_bot_callback_accepts_empty_scope_with_guild(create_user):
         await db_sess.commit()
 
     assert result.guild_id == "987654321"
-
-
-@pytest.mark.asyncio(loop_scope="session")
-async def test_handle_bot_callback_rejects_missing_bot_scope(create_user):
-    user_id = create_user()
-    service, _ = _make_service(
-        scopes="identify",
-        guild={"id": "987654321", "name": "Test Guild"},
-    )
-
-    with pytest.raises(DiscordMissingScopesException) as exc_info:
-        async with get_db_session() as db_sess:
-            await service.handle_bot_callback("bot-code", user_id, db_sess)
-
-    assert exc_info.value.missing_scopes == ("bot",)

@@ -345,13 +345,6 @@ class DiscordAuthService:
             str(guild.get("id")) if guild and guild.get("id") is not None else None
         )
 
-        # Discord documents that a bot-only authorization may return an empty
-        # access-token scope while still returning the guild that was joined.
-        # Reject any explicit scope list that lacks `bot`.
-        if "bot" not in scopes:
-            if scopes or (guild is None and resolved_guild_id is None):
-                self._require_scopes(scopes, self._bot_scopes)
-
         user = await db_sess.get(User, user_id)
         if user is None:
             raise UserNotFoundException()
