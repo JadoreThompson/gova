@@ -17,6 +17,7 @@ from core.email.factory import create_email_service
 from core.redis.client import RedisClientFactory
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
 from moderator.service.moderator import ModeratorService
+from platform.discord.service import DiscordConnectionService
 from platform.token import PlatformTokenService
 from platform.twitch.service import TwitchConnectionService
 from security.jwt.exception import JwtException
@@ -89,6 +90,13 @@ def get_discord_auth_service() -> DiscordAuthService:
 
 def get_platform_token_service() -> PlatformTokenService:
     return _get_or_create_object(PlatformTokenService)
+
+
+def get_discord_connection_service(
+    discord_auth: DiscordAuthService = Depends(get_discord_auth_service),
+    token_service: PlatformTokenService = Depends(get_platform_token_service),
+) -> DiscordConnectionService:
+    return DiscordConnectionService(discord_auth, token_service)
 
 
 def get_twitch_connection_service(
