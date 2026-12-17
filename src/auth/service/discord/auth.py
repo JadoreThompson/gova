@@ -388,6 +388,3 @@ class DiscordAuthService:
         return await self.connect_bot(
             user_id, code, db_sess, guild_id=guild_id
         )
-
-
-DiscordOAuthService = DiscordAuthService
