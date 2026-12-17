@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import importlib
 import inspect
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 
 from fastapi import HTTPException
 
 from config import SRC_FOLDER
+
+ExceptionResponse = HTTPException | Callable[[Exception], HTTPException]
 
 
 class APIHTTPException(HTTPException):
@@ -31,14 +33,15 @@ class APIHTTPException(HTTPException):
 class ExceptionHandler:
     """Base class for package-level exception handlers.
 
-    Subclasses declare an ``exceptions`` mapping of service exceptions to the
-    ``HTTPException`` that should be returned for them.
+    Subclasses declare an ``exceptions`` mapping of service exceptions to
+    either the ``HTTPException`` that should be returned for them or a callable
+    that builds the response from the raised exception.
     """
 
-    exceptions: Mapping[type[Exception], HTTPException] = {}
+    exceptions: Mapping[type[Exception], ExceptionResponse] = {}
 
     @classmethod
-    def mapping(cls) -> Mapping[type[Exception], HTTPException]:
+    def mapping(cls) -> Mapping[type[Exception], ExceptionResponse]:
         return cls.exceptions
 
 
@@ -62,13 +65,13 @@ def discover_exception_handlers() -> Iterable[type[ExceptionHandler]]:
 
 def load_exception_handlers(
     handlers: Iterable[type[ExceptionHandler]] | None = None,
-) -> dict[type[Exception], HTTPException]:
-    """Build an exception-to-HTTPException map from the given handlers."""
+) -> dict[type[Exception], ExceptionResponse]:
+    """Build an exception-to-response map from the given handlers."""
     handler_classes = (
         handlers if handlers is not None else discover_exception_handlers()
     )
 
-    exception_map: dict[type[Exception], HTTPException] = {}
+    exception_map: dict[type[Exception], ExceptionResponse] = {}
     for handler in handler_classes:
         exception_map.update(handler.mapping())
     return exception_map

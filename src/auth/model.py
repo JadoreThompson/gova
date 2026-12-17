@@ -49,6 +49,40 @@ class PlatformToken(Base):
         self.token = value
 
 
+class DiscordBotAuthorization(Base):
+    __tablename__ = "discord_bot_authorizations"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        sa.UUID(as_uuid=True),
+        sa.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    guild_id: Mapped[str | None] = mapped_column(sa.String, nullable=True)
+    token: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    refresh_token: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    scopes: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = datetime_tz()
+    updated_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True),
+        nullable=False,
+        default=get_datetime,
+        onupdate=get_datetime,
+    )
+
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "user_id",
+            name="uq_discord_bot_authorizations_user_id",
+        ),
+    )
+
+
 class TwitchSubscription(Base):
     __tablename__ = "twitch_subscriptions"
 

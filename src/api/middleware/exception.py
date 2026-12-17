@@ -51,4 +51,5 @@ class ExceptionHandlerMiddleware(BaseHTTPMiddleware):
     def _resolve(self, exc: Exception) -> HTTPException | None:
         for exc_type in type(exc).__mro__:
             if exc_type in self.exception_map:
-                return self.exception_map[exc_type]
+                response = self.exception_map[exc_type]
+                return response(exc) if callable(response) else response

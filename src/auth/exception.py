@@ -35,6 +35,26 @@ class TwitchAuthException(Exception):
         super().__init__(message)
 
 
+class DiscordAuthException(Exception):
+    def __init__(self, message: str = "Discord authentication failed"):
+        super().__init__(message)
+
+
+DiscordOAuthException = DiscordAuthException
+
+
+class DiscordMissingScopesException(DiscordAuthException):
+    def __init__(self, missing_scopes: list[str] | tuple[str, ...]):
+        self.missing_scopes = tuple(missing_scopes)
+        super().__init__(
+            "Missing required Discord OAuth scopes: "
+            + ", ".join(self.missing_scopes)
+        )
+
+
+MissingDiscordScopesException = DiscordMissingScopesException
+
+
 class AuthExceptionHandler(ExceptionHandler):
     exceptions = {
         InvalidCredentialsException: HTTPException(
@@ -65,5 +85,13 @@ class AuthExceptionHandler(ExceptionHandler):
         TwitchAuthException: HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Twitch authentication failed",
+        ),
+        DiscordAuthException: lambda exc: APIHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ),
+        DiscordMissingScopesException: lambda exc: APIHTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
         ),
     }

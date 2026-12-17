@@ -7,7 +7,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from auth.enums import PasswordResetPurpose, TwitchSubscriptionStatus
-from auth.model import PlatformToken, TwitchSubscription
+from auth.model import DiscordBotAuthorization, PlatformToken, TwitchSubscription
 from moderator.enums import ModeratorPlatform
 
 
@@ -91,6 +91,47 @@ class TwitchTokenResponse(BaseModel):
     expires_in: int
     scope: str | list[str]
     token_type: str
+
+
+class DiscordTokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str | None = None
+    expires_in: int
+    scope: str | list[str] = ""
+    token_type: str = "Bearer"
+    guild: dict | None = None
+
+
+class DiscordUserResponse(BaseModel):
+    id: str
+    username: str
+    discriminator: str | None = None
+    global_name: str | None = None
+    avatar: str | None = None
+
+
+class DiscordBotAuthorizationResponse(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    guild_id: str | None = None
+    scopes: list[str] = Field(default_factory=list)
+    expires_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def from_model(
+        cls, authorization: DiscordBotAuthorization
+    ) -> "DiscordBotAuthorizationResponse":
+        return cls(
+            id=authorization.id,
+            user_id=authorization.user_id,
+            guild_id=authorization.guild_id,
+            scopes=authorization.scopes or [],
+            expires_at=authorization.expires_at,
+            created_at=authorization.created_at,
+            updated_at=authorization.updated_at,
+        )
 
 
 class PlatformTokenResponse(BaseModel):
