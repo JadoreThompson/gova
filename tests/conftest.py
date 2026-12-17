@@ -16,7 +16,7 @@ from testcontainers.community.kafka import KafkaContainer
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
-from auth.service import AuthService
+from auth.service.auth import AuthService
 from config import (
     KAFKA_BOOTSTRAP_SERVERS,
     POSTGRES_DB,

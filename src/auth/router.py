@@ -25,7 +25,8 @@ from .schema import (
     TwitchOAuthUrlResponse,
     VerifyEmailRequest,
 )
-from .service import AuthService, TwitchAuthService
+from .service.auth import AuthService
+from .service.twitch.auth import TwitchAuthService
 from user.schema import UserResponse
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])

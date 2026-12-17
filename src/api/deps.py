@@ -4,7 +4,8 @@ from argon2 import PasswordHasher
 from fastapi import Depends, Request
 from redis.asyncio import Redis
 
-from auth.service import AuthService, TwitchAuthService
+from auth.service.auth import AuthService
+from auth.service.twitch.auth import TwitchAuthService
 from config import JWT_COOKIE_ALIAS
 from core.email.base import EmailService
 from core.email.factory import create_email_service

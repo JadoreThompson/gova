@@ -5,7 +5,7 @@ import sqlalchemy as sa
 from auth.event import parse_twitch_subscription_event
 from auth.exception import TwitchAuthException
 from auth.model import PlatformToken
-from auth.service import TwitchAuthService
+from auth.service.twitch.auth import TwitchAuthService
 from config import KAFKA_TWITCH_EVENTS_TOPIC
 from core.db.session import get_db_session
 from event.model import EventOutbox

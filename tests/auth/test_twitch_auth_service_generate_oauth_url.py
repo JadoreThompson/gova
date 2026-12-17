@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
 
-from auth.service import TWITCH_OAUTH_SCOPES, TwitchAuthService
+from auth.service.twitch.auth import TWITCH_OAUTH_SCOPES, TwitchAuthService
 
 
 def test_generate_oauth_url_requests_chat_and_moderation_scopes():
