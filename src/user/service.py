@@ -63,6 +63,23 @@ class UserService:
         user = await db_sess.scalar(select(User).where(User.email == email))
         return UserResponse.from_model(user) if user is not None else None
 
+    async def find_unverified_by_email(
+        self, email: str, db_sess: AsyncSession
+    ) -> UserResponse | None:
+        user = await db_sess.scalar(
+            select(User).where(
+                User.email == email,
+                User.verified_at.is_(None),
+            )
+        )
+        return UserResponse.from_model(user) if user is not None else None
+
+    async def is_verified(self, id: uuid.UUID, db_sess: AsyncSession) -> bool:
+        user = await db_sess.get(User, id)
+        if user is None:
+            raise UserNotFoundException()
+        return user.verified_at is not None
+
     async def get_by_email(
         self, email: str, db_sess: AsyncSession
     ) -> UserResponse:

@@ -61,7 +61,6 @@ async def test_resend_verification_sends_new_code_and_replaces_old(
         )
         await db_sess.commit()
     assert verified.id == user.id
-    assert verified.verified_at is not None
 
 
 @pytest.mark.asyncio(loop_scope="session")

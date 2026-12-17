@@ -32,7 +32,6 @@ async def test_register_creates_unverified_user_and_sends_code(
 
     assert isinstance(result, UserResponse)
     assert result.email == request.email
-    assert result.verified_at is None
 
     async with get_db_session() as db_sess:
         stored = await db_sess.get(User, result.id)

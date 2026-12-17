@@ -95,8 +95,8 @@ class AuthService:
             if isinstance(request, ResendVerificationRequest)
             else request
         )
-        user = await self._user_service.find_by_email(email, db_sess)
-        if user is None or user.verified_at is not None:
+        user = await self._user_service.find_unverified_by_email(email, db_sess)
+        if user is None:
             return
         await self._send_email_verification(user)
 
@@ -144,7 +144,7 @@ class AuthService:
         if user is None:
             raise InvalidCredentialsException()
 
-        if user.verified_at is None:
+        if not await self._user_service.is_verified(user.id, db_sess):
             raise EmailNotVerifiedException()
 
         await self._jwt_service.set_cookie(user, db_sess, rsp)

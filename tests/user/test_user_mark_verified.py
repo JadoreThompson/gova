@@ -16,15 +16,12 @@ async def test_mark_verified_sets_verified_at(user_service):
         user = await user_service.create(make_create(), db_sess)
         await db_sess.commit()
 
-    assert user.verified_at is None
-
     async with get_db_session() as db_sess:
         result = await user_service.mark_verified(user.id, db_sess)
         await db_sess.commit()
 
     assert isinstance(result, UserResponse)
     assert result.id == user.id
-    assert result.verified_at is not None
 
     async with get_db_session() as db_sess:
         stored = await db_sess.get(User, user.id)
