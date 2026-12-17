@@ -98,6 +98,17 @@ FRONTEND_BASE_URL = os.environ.get(
     "FRONTEND_BASE_URL",
     os.environ.get("FRONTEND_URL", "http://localhost:3000"),
 ).rstrip("/")
+
+# Discord OAuth
+DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "")
+DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
+DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI") or (
+    f"{FRONTEND_BASE_URL}/auth/discord/oauth?type=user"
+)
+DISCORD_BOT_REDIRECT_URI = os.environ.get("DISCORD_BOT_REDIRECT_URI") or (
+    f"{FRONTEND_BASE_URL}/auth/discord/oauth?type=bot"
+)
+
 PASSWORD_RESET_EXPIRY_SECS = int(
     os.environ.get("PASSWORD_RESET_EXPIRY_SECS", "900")
 )
