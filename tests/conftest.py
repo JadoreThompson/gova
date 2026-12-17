@@ -2,6 +2,10 @@ import os
 import uuid
 from typing import Callable
 
+from lib.util import use_application_platform_package
+
+use_application_platform_package()
+
 from event.publisher import AIOKafkaEventPublisher
 
 os.environ.setdefault("JWT_COOKIE_ALIAS", "test-cookie")

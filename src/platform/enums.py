@@ -1,0 +1,6 @@
+from enum import Enum
+
+
+class PlatformErrorCode(str, Enum):
+    PLATFORM_NOT_CONNECTED = "PLATFORM_NOT_CONNECTED"
+    PLATFORM_RECONNECT_REQUIRED = "PLATFORM_RECONNECT_REQUIRED"

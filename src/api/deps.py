@@ -4,6 +4,10 @@ from argon2 import PasswordHasher
 from fastapi import Depends, Request
 from redis.asyncio import Redis
 
+from lib.util import use_application_platform_package
+
+use_application_platform_package()
+
 from auth.service.auth import AuthService
 from auth.service.discord.auth import DiscordAuthService
 from auth.service.twitch.auth import TwitchAuthService
@@ -13,6 +17,7 @@ from core.email.factory import create_email_service
 from core.redis.client import RedisClientFactory
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
 from moderator.service.moderator import ModeratorService
+from platform.token import PlatformTokenService
 from security.jwt.exception import JwtException
 from security.jwt.schema import JWTPayload
 from security.jwt.service import JWTService
@@ -79,6 +84,10 @@ def get_twitch_auth_service(
 
 def get_discord_auth_service() -> DiscordAuthService:
     return _get_or_create_object(DiscordAuthService)
+
+
+def get_platform_token_service() -> PlatformTokenService:
+    return _get_or_create_object(PlatformTokenService)
 
 
 async def depends_jwt(req: Request) -> JWTPayload:

@@ -1,3 +1,7 @@
+from lib.util import use_application_platform_package
+
+use_application_platform_package()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -10,6 +14,7 @@ from config import (
     APP_ALLOWED_ORIGINS,
 )
 from moderator.router import router as moderator_router
+from platform.router import router as platform_router
 from user.router import router as user_router
 
 app = FastAPI()
@@ -27,4 +32,5 @@ app.add_middleware(
 # Routers
 app.include_router(auth_router)
 app.include_router(moderator_router)
+app.include_router(platform_router)
 app.include_router(user_router)

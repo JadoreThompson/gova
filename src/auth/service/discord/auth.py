@@ -191,6 +191,43 @@ class DiscordAuthService:
         """Exchange a Discord bot authorization code for an access token."""
         return await self._exchange_code(code, self._bot_redirect_uri)
 
+    async def refresh_token(self, refresh_token: str) -> DiscordTokenResponse:
+        """Refresh a Discord user access token."""
+        try:
+            async with self._client() as client:
+                async with client.post(
+                    self._token_url,
+                    data={
+                        "client_id": self._client_id,
+                        "client_secret": self._client_secret,
+                        "grant_type": "refresh_token",
+                        "refresh_token": refresh_token,
+                    },
+                ) as response:
+                    if response.status != 200:
+                        body = await response.text()
+                        self._logger.warning(
+                            "Discord token refresh failed with status %s: %s",
+                            response.status,
+                            body,
+                        )
+                        raise DiscordAuthException(
+                            "Discord token refresh failed"
+                        )
+                    return DiscordTokenResponse.model_validate(
+                        await response.json()
+                    )
+        except DiscordAuthException:
+            raise
+        except (
+            aiohttp.ClientError,
+            TimeoutError,
+            ValueError,
+            ValidationError,
+        ) as exc:
+            self._logger.warning("Discord token refresh failed: %s", exc)
+            raise DiscordAuthException("Discord token refresh failed") from exc
+
     async def fetch_profile(self, access_token: str) -> DiscordUserResponse:
         """Fetch the Discord profile for the given access token."""
         try:

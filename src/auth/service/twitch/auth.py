@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 
 import aiohttp
 import sqlalchemy as sa
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.event import TwitchSubscriptionRequestedEvent
@@ -111,9 +112,51 @@ class TwitchAuthService:
                     )
         except TwitchAuthException:
             raise
-        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+        except (
+            aiohttp.ClientError,
+            TimeoutError,
+            ValueError,
+            ValidationError,
+        ) as exc:
             self._logger.warning("Twitch token exchange failed: %s", exc)
             raise TwitchAuthException("Twitch token exchange failed") from exc
+
+    async def refresh_token(self, refresh_token: str) -> TwitchTokenResponse:
+        """Refresh a Twitch user access token."""
+        try:
+            async with self._client() as client:
+                async with client.post(
+                    self._token_url,
+                    data={
+                        "client_id": self._client_id,
+                        "client_secret": self._client_secret,
+                        "grant_type": "refresh_token",
+                        "refresh_token": refresh_token,
+                    },
+                ) as response:
+                    if response.status != 200:
+                        body = await response.text()
+                        self._logger.warning(
+                            "Twitch token refresh failed with status %s: %s",
+                            response.status,
+                            body,
+                        )
+                        raise TwitchAuthException(
+                            "Twitch token refresh failed"
+                        )
+                    return TwitchTokenResponse.model_validate(
+                        await response.json()
+                    )
+        except TwitchAuthException:
+            raise
+        except (
+            aiohttp.ClientError,
+            TimeoutError,
+            ValueError,
+            ValidationError,
+        ) as exc:
+            self._logger.warning("Twitch token refresh failed: %s", exc)
+            raise TwitchAuthException("Twitch token refresh failed") from exc
 
     async def connect(
         self,
