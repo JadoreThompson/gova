@@ -16,6 +16,7 @@ from core.email.base import EmailService
 from core.email.factory import create_email_service
 from core.redis.client import RedisClientFactory
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
+from moderator.action.service import ModeratorActionService
 from moderator.service.moderator import ModeratorService
 from platform.discord.service import DiscordConnectionService
 from platform.service import PlatformConnectionService
@@ -50,6 +51,12 @@ def get_moderator_service(
     event_publisher: EventPublisher = Depends(get_event_publisher),
 ) -> ModeratorService:
     return _get_or_create_object(ModeratorService, event_publisher)
+
+
+def get_moderator_action_service(
+    event_publisher: EventPublisher = Depends(get_event_publisher),
+) -> ModeratorActionService:
+    return _get_or_create_object(ModeratorActionService, event_publisher)
 
 
 def get_jwt_service() -> JWTService:

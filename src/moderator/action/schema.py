@@ -52,3 +52,18 @@ class PaginatedActionResponse(BaseModel):
     size: int
     has_next: bool
     data: list[ActionResponse]
+
+
+@dataclass(frozen=True)
+class ActionExecutionClaim:
+    """A single claimed execution attempt for a moderator action."""
+
+    action_id: uuid.UUID
+    moderator_id: uuid.UUID
+    platform: str
+    platform_user_id: str | None
+    message_id: str | None
+    action_type: str
+    action_params: dict[str, Any]
+    context: dict[str, Any]
+    attempts: int

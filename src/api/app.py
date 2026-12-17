@@ -13,6 +13,7 @@ from config import (
     APP_ALLOWED_METHODS,
     APP_ALLOWED_ORIGINS,
 )
+from moderator.action.router import router as moderator_action_router
 from moderator.router import router as moderator_router
 from platform.router import router as platform_router
 from user.router import router as user_router
@@ -32,5 +33,6 @@ app.add_middleware(
 # Routers
 app.include_router(auth_router)
 app.include_router(moderator_router)
+app.include_router(moderator_action_router)
 app.include_router(platform_router)
 app.include_router(user_router)
