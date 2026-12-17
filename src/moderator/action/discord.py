@@ -1,7 +1,8 @@
 from enum import Enum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+from .base import BaseAction
 
 
 class DiscordActionType(str, Enum):
@@ -10,25 +11,34 @@ class DiscordActionType(str, Enum):
     TIMEOUT = "timeout"
 
 
-class DiscordReplyAction(BaseModel):
+class DiscordReplyAction(BaseAction):
     type: Literal[DiscordActionType.REPLY] = Field(DiscordActionType.REPLY, frozen=True)
+    guild_id: int
+    message_id: int
+    channel_id: int
     content: str = Field(
         ..., description="The public reply to post under the target message."
     )
     reply_to: int = Field(..., description="The id of the target message to reply to.")
 
 
-class DiscordKickAction(BaseModel):
+class DiscordKickAction(BaseAction):
     type: Literal[DiscordActionType.KICK] = Field(DiscordActionType.KICK, frozen=True)
+    guild_id: int
+    message_id: int
+    channel_id: int
     user_id: int = Field(
         ..., description="The id of the target message author to kick."
     )
 
 
-class DiscordTimeoutAction(BaseModel):
+class DiscordTimeoutAction(BaseAction):
     type: Literal[DiscordActionType.TIMEOUT] = Field(
         DiscordActionType.TIMEOUT, frozen=True
     )
+    guild_id: int
+    message_id: int
+    channel_id: int
     user_id: int = Field(
         ..., description="The id of the target message author to timeout."
     )

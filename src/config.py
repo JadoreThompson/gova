@@ -39,9 +39,7 @@ KAFKA_CHANNEL_MESSAGES_TOPIC = os.environ.get(
 KAFKA_CHANNEL_MESSAGES_GROUP_ID = os.environ.get(
     "KAFKA_CHANNEL_MESSAGES_GROUP_ID", "moderator-consumer"
 )
-KAFKA_TWITCH_EVENTS_TOPIC = os.environ.get(
-    "KAFKA_TWITCH_EVENTS_TOPIC", "twitch_events"
-)
+KAFKA_TWITCH_EVENTS_TOPIC = os.environ.get("KAFKA_TWITCH_EVENTS_TOPIC", "twitch_events")
 KAFKA_TWITCH_EVENTS_GROUP_ID = os.environ.get(
     "KAFKA_TWITCH_EVENTS_GROUP_ID", "twitch-events-consumer"
 )
@@ -109,9 +107,7 @@ DISCORD_BOT_REDIRECT_URI = os.environ.get("DISCORD_BOT_REDIRECT_URI") or (
     f"{FRONTEND_BASE_URL}/auth/discord/oauth?type=bot"
 )
 
-PASSWORD_RESET_EXPIRY_SECS = int(
-    os.environ.get("PASSWORD_RESET_EXPIRY_SECS", "900")
-)
+PASSWORD_RESET_EXPIRY_SECS = int(os.environ.get("PASSWORD_RESET_EXPIRY_SECS", "900"))
 EMAIL_VERIFICATION_EXPIRY_SECS = int(
     os.environ.get("EMAIL_VERIFICATION_EXPIRY_SECS", "86400")
 )
@@ -130,9 +126,7 @@ EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Gova")
 
 # Brevo
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
-BREVO_API_URL = os.environ.get(
-    "BREVO_API_URL", "https://api.brevo.com/v3/smtp/email"
-)
+BREVO_API_URL = os.environ.get("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email")
 
 # SMTP (defaults to the Mailpit container)
 SMTP_HOST = os.environ.get("SMTP_HOST", "localhost")
