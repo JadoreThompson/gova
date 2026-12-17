@@ -29,21 +29,22 @@ Application code lives under `src/` (imported as top-level packages, e.g. `from 
 - `auth` — registration/login, email verification and password reset, Discord/Twitch OAuth, platform tokens, and Twitch EventSub subscription handling/consumption.
 - `user` — user model, CRUD/password service, profile router (`/me`).
 - `moderator` — moderator domain: models/CRUD, control events, live moderator registry, and re-exports of the packages below.
-  - `moderator.action` — platform action schemas (Discord/Twitch reply, timeout, kick, ban) and approval settings.
-  - `moderator.adapter` — platform bridge that processes channel messages with moderators and executes platform calls.
+  - `moderator.action` — platform action schemas (Discord/Twitch reply, timeout, kick, ban) and approval settings. Action models hold only action parameters; execution context (guild/channel/message, broadcaster) lives on the `ACTION_REQUESTED` event.
+  - `moderator.adapter` — platform bridge that resolves channel messages and hands them to moderators. Never performs actions.
   - `moderator.agent` — pydantic-ai evaluation agents, prompts, and LLM config.
   - `moderator.conversation` — in-memory conversation history models and manager.
   - `moderator.pipeline` — platform ingestion pipelines from Discord/Twitch clients to Kafka messages and moderator lifecycle.
-  - `moderator.service` — moderator CRUD/control, runtime manager, platform moderator services, and channel message consumer.
+  - `moderator.executor` — per-platform action executors, `execute_action(action, *args, **kwargs)` with context passed as keyword arguments.
+  - `moderator.service` — moderator CRUD/control, runtime manager, platform moderator services (which only request actions), channel message consumer, action persistence (`action.py`), action audit log (`audit.py`), and `ActionEventConsumer` (`action_consumer.py`), the only component that executes actions.
   - `moderator.worker` — per-platform FastAPI worker process running a pipeline and `/register`/`/ping` endpoints.
-- `event` — transactional outbox publisher, Kafka producer/consumer factories, and outbox poller.
+- `event` — transactional outbox publisher, Kafka producer/consumer factories, outbox poller, and retry/DLQ routing (`dlq.py`).
 - `core` — shared infra: base exception handlers/discovery and Redis rate limiting.
   - `core.db` — SQLAlchemy engines, async/sync session context managers, base model, column helpers.
   - `core.email` — email service abstraction with SMTP and Brevo backends.
   - `core.redis` — Redis client factory/singleton.
 - `security` — auth security; `security.jwt` signs/validates JWTs and manages auth cookies.
 - `social_media` — external platform clients; `social_media.twitch` wraps twitchio client creation.
-- `cli` — CLI commands for migrations, workers, consumers, and outbox polling (entry point `src/main.py`).
+- `cli` — CLI commands for migrations, workers, consumers (including the `actions` executor), and outbox polling (entry point `src/main.py`).
 - `lib` — small shared helpers (UTC datetime, UUID).
 - `config.py` — environment-driven configuration constants.
 

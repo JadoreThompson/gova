@@ -80,12 +80,46 @@ uv run src/main.py moderator worker --host 0.0.0.0 --port 8002 --platform twitch
 # Chat message consumer
 uv run src/main.py channel-messages --interval 5 --batch-size 500
 
+# Moderator action executor (the only process that performs actions)
+uv run src/main.py actions --interval 1 --batch-size 100
+
 # Outbox poller (publishes queued events to Kafka)
 uv run src/main.py outbox --interval 5 --batch-size 100
 
 # Twitch EventSub subscription consumer
 uv run src/main.py twitch consumer --interval 5 --batch-size 100
 ```
+
+## Moderator actions
+
+Moderators never act on a platform directly. When the agent picks an action,
+the moderator runtime publishes an `action_requested` event to
+`KAFKA_MODERATOR_ACTIONS_TOPIC` with `"requester": "system"`. The event holds
+the action parameters in `action` and the execution context in dedicated
+fields: `guild_id`, `channel_id` and `message_id` for Discord;
+`broadcaster_id` and `message_id` for Twitch. The `actions` consumer
+(`ActionEventConsumer`) is the single component that executes them, using the
+platform executors in `moderator.executor`.
+
+Action status moves through `pending`, `awaiting_approval`, `approved`,
+`rejected`, `complete` and `failed`. Actions whose settings require approval
+wait in `awaiting_approval` until a user decides:
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /api/v1/moderators/{id}/action` | The moderator's actions, newest first. Optional `status`, `page` and `limit`. |
+| `GET /api/v1/moderators/{id}/action/{action_id}` | One action with its audit trail. |
+| `POST /api/v1/moderators/{id}/actions/approve` | Body `{"action_id": "..."}`. Audits the approval, marks the action `approved` and requests its execution with the JWT user as requester. |
+| `POST /api/v1/moderators/{id}/actions/reject` | Body `{"action_id": "..."}`. Audits the rejection and marks the action `rejected`; it is never executed. |
+
+Approving or rejecting an action that is not awaiting approval returns `409`.
+
+Every execution attempt is preceded by an audit log check, so redelivered or
+retried events never repeat an operation. Failed attempts go to
+`KAFKA_MODERATOR_ACTIONS_RETRY_TOPIC`. After `MODERATOR_ACTION_MAX_ATTEMPTS`
+attempts (default 3) the action is marked `failed` and sent to
+`KAFKA_MODERATOR_ACTIONS_DLQ_TOPIC`. Retry and DLQ events go through the
+outbox, so the outbox poller must be running.
 
 ## Discord OAuth
 
