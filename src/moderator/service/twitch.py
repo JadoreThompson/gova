@@ -5,24 +5,16 @@ from collections import deque
 
 import twitchio
 
-from config import KAFKA_MODERATOR_ACTIONS_TOPIC
-from core.db.session import get_db_session
 from event.publisher import EventPublisher
-from moderator.action.setting import ActionSettings
-from moderator.action.twitch import (
-    TwitchAction,
-    TwitchActionType,
-    TwitchBanAction,
-    TwitchReplyAction,
-    TwitchTimeoutAction,
+from moderator.action.setting import (
+    ActionSettings,
+    requires_approval,
 )
 from moderator.agent.twitch import evaluate_twitch_message
-from moderator.service.base import BaseModeratorService
 from moderator.conversation.twitch import MinifiedTwitchMessage
 from moderator.enums import ModeratorPlatform
-from moderator.event import ModeratorActionEvent
-
-TWITCH_TIMEOUT_MAX_SECONDS = 1209600
+from moderator.event import ModeratorActionProposal
+from moderator.service.base import BaseModeratorService
 
 
 class TwitchModeratorService(BaseModeratorService):
@@ -31,16 +23,15 @@ class TwitchModeratorService(BaseModeratorService):
         id: uuid.UUID,
         channel_id: str,
         policy: str,
-        event_publisher: EventPublisher,
+        event_publisher: EventPublisher | None = None,
         bot_id: str | None = None,
         batch_window: int = 60,
-        action_configs: dict[TwitchActionType, ActionSettings] | None = None,
+        action_configs: dict[str, ActionSettings] | None = None,
         history_limit: int = 200,
     ):
         self._id = id
         self._channel_id = str(channel_id)
         self._policy = policy
-        self._event_publisher = event_publisher
         self._bot_id = bot_id
         self._batch_window = batch_window
         self._action_configs = action_configs or {}
@@ -63,12 +54,17 @@ class TwitchModeratorService(BaseModeratorService):
     def set_policy(self, policy: str):
         self._policy = policy
 
+    def set_action_configs(self, action_configs: dict[str, ActionSettings]):
+        self._action_configs = action_configs
+
     def get_policy(self) -> str:
         return self._policy
 
-    async def process_message(self, message: twitchio.ChatMessage):
+    async def process_message(
+        self, message: twitchio.ChatMessage
+    ) -> ModeratorActionProposal | None:
         if self._bot_id and str(message.chatter.id) == str(self._bot_id):
-            return
+            return None
 
         async with self._lock:
             if str(message.broadcaster.id) != self._channel_id:
@@ -86,53 +82,35 @@ class TwitchModeratorService(BaseModeratorService):
             self._policy,
         )
 
-        if evaluation.action is not None:
-            await self.execute_action(evaluation.action, message)
+        if evaluation.action is None:
+            return None
 
-    async def execute_action(
-        self, action: TwitchAction, message: twitchio.ChatMessage
-    ) -> None:
-        event = ModeratorActionEvent(
-            moderator_id=self._id,
+        action = evaluation.action
+        target_user_id = getattr(action, "user_id", None)
+        reply = getattr(message, "reply", None)
+        return ModeratorActionProposal(
             platform=self.platform,
             action=action,
-            message_id=message.id,
+            message_id=str(message.id),
+            platform_user_id=str(
+                target_user_id
+                if target_user_id is not None
+                else message.chatter.id
+            ),
+            context={
+                "broadcaster_id": str(message.broadcaster.id),
+                "broadcaster_login": getattr(message.broadcaster, "name", None),
+                "chatter_id": str(message.chatter.id),
+                "chatter_login": getattr(message.chatter, "name", None),
+                "author_name": getattr(message.chatter, "display_name", None)
+                or getattr(message.chatter, "name", None),
+                "message_content": message.text,
+                "reply_to_message_id": (
+                    str(reply.parent_message_id) if reply is not None else None
+                ),
+            },
+            reason=evaluation.reason,
+            requires_approval=requires_approval(
+                action.type, self._action_configs
+            ),
         )
-        async with get_db_session() as db_sess:
-            await self._event_publisher.publish(
-                event, KAFKA_MODERATOR_ACTIONS_TOPIC, db_sess
-            )
-
-        if self._action_configs and (
-            action.type not in self._action_configs
-            or self._action_configs[action.type].requires_approval
-        ):
-            self._logger.warning(
-                f"Lack permission for action type {action.type} for message {message.id}"
-            )
-            return
-
-        if action.type == TwitchActionType.REPLY:
-            _action: TwitchReplyAction = action  # type: ignore
-            if self._bot_id:
-                await message.respond(_action.content, token_for=self._bot_id)
-            else:
-                await message.respond(_action.content)
-        elif action.type == TwitchActionType.TIMEOUT:
-            _action: TwitchTimeoutAction = action  # type: ignore
-            duration = max(
-                1, min(_action.duration, TWITCH_TIMEOUT_MAX_SECONDS)
-            )
-            await message.chatter.timeout(
-                moderator=self._bot_id,
-                duration=duration,
-                reason=_action.reason,
-            )
-        elif action.type == TwitchActionType.BAN:
-            _action: TwitchBanAction = action  # type: ignore
-            await message.chatter.ban(
-                moderator=self._bot_id,
-                reason=_action.reason,
-            )
-        else:
-            raise ValueError(f"Unknown action type: {action.type}")

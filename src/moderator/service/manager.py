@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import KAFKA_MODERATOR_EVENTS_TOPIC
 from event.publisher import EventPublisher
+from moderator.action.setting import parse_action_configs
 from moderator.service.base import BaseModeratorService
 from moderator.conversation.manager import ConversationManager
 from moderator.enums import ModeratorPlatform
@@ -81,6 +82,9 @@ class ModeratorManagerService:
             guild_id=int(moderator.platform_community_id),
             policy=moderator.community_policy,
             event_publisher=self._event_publisher,
+            action_configs=parse_action_configs(
+                getattr(moderator, "action_config", None)
+            ),
         )
 
     async def destroy(

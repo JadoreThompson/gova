@@ -1,8 +1,9 @@
 import discord
 
-from moderator.service.base import BaseModeratorService
-from moderator.enums import ModeratorPlatform
 from moderator.adapter.base import PlatformAdapter
+from moderator.enums import ModeratorPlatform
+from moderator.event import ModeratorActionProposal
+from moderator.service.base import BaseModeratorService
 from moderator.service.discord import DiscordModeratorService
 from moderator.service.schema import ChannelMessage
 
@@ -17,14 +18,14 @@ class DiscordAdapter(PlatformAdapter):
 
     async def process_message(
         self, message: ChannelMessage, moderator: BaseModeratorService
-    ) -> None:
+    ) -> ModeratorActionProposal | None:
         if not isinstance(moderator, DiscordModeratorService):
             raise TypeError(
                 f"Expected DiscordModeratorService, got {type(moderator).__name__}"
             )
 
         discord_message = await self._resolve_message(message)
-        await moderator.process_message(discord_message)
+        return await moderator.process_message(discord_message)
 
     async def _resolve_message(self, message: ChannelMessage) -> discord.Message:
         channel_id = message.metadata.get("channel_id")

@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from moderator.enums import ModeratorPlatform
+from moderator.event import ModeratorActionProposal
 
 
 class BaseModeratorService(ABC):
@@ -23,4 +24,6 @@ class BaseModeratorService(ABC):
     def platform_community_id(self) -> str: ...
 
     @abstractmethod
-    async def process_message(self, message: Any): ...
+    async def process_message(
+        self, message: Any
+    ) -> ModeratorActionProposal | None: ...

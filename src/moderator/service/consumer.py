@@ -1,12 +1,17 @@
 import asyncio
 import logging
+import uuid
 
 from aiokafka import AIOKafkaConsumer, ConsumerRecord
 from pydantic import ValidationError
 
+from config import KAFKA_MODERATOR_ACTIONS_TOPIC
 from core.db.session import get_db_session
 from event.publisher import EventPublisher
+from moderator.action.enums import ActionStatus
+from moderator.action.setting import parse_action_configs
 from moderator.adapter.base import PlatformAdapter
+from moderator.event import ModeratorActionEvent, ModeratorActionProposal
 from moderator.service.base import BaseModeratorService
 from moderator.conversation.manager import ConversationManager
 from moderator.enums import ModeratorPlatform
@@ -98,6 +103,9 @@ class ChannelMessageConsumer:
     def _create_moderator(
         self, moderator: ModeratorResponse
     ) -> BaseModeratorService:
+        action_configs = parse_action_configs(
+            getattr(moderator, "action_config", None)
+        )
         if moderator.platform == ModeratorPlatform.DISCORD:
             return DiscordModeratorService(
                 id=moderator.id,
@@ -105,6 +113,7 @@ class ChannelMessageConsumer:
                 guild_id=int(moderator.platform_community_id),
                 policy=moderator.community_policy,
                 event_publisher=self._event_publisher,
+                action_configs=action_configs,
             )
         if moderator.platform == ModeratorPlatform.TWITCH:
             return TwitchModeratorService(
@@ -112,8 +121,37 @@ class ChannelMessageConsumer:
                 channel_id=moderator.platform_community_id,
                 policy=moderator.community_policy,
                 event_publisher=self._event_publisher,
+                action_configs=action_configs,
             )
         raise ValueError(f"Unsupported platform: {moderator.platform}")
+
+    async def execute_action(
+        self,
+        proposal: ModeratorActionProposal,
+        moderator: BaseModeratorService,
+    ) -> None:
+        status = (
+            ActionStatus.AWAITING_APPROVAL
+            if proposal.requires_approval
+            else ActionStatus.APPROVED
+        )
+        event = ModeratorActionEvent(
+            action_id=uuid.uuid4(),
+            moderator_id=moderator.id,
+            platform=proposal.platform,
+            platform_community_id=moderator.platform_community_id,
+            action=proposal.action,
+            message_id=proposal.message_id,
+            platform_user_id=proposal.platform_user_id,
+            reason=proposal.reason,
+            context=proposal.context,
+            requires_approval=proposal.requires_approval,
+            status=status,
+        )
+        async with get_db_session() as db_sess:
+            await self._event_publisher.publish(
+                event, KAFKA_MODERATOR_ACTIONS_TOPIC, db_sess
+            )
 
     async def handle_message(self, message: ChannelMessage) -> None:
         try:
@@ -145,7 +183,9 @@ class ChannelMessageConsumer:
             return
 
         try:
-            await adapter.process_message(message, moderator)
+            proposal = await adapter.process_message(message, moderator)
+            if proposal is not None:
+                await self.execute_action(proposal, moderator)
         except Exception:
             self._logger.exception(
                 "Failed to moderate message '%s' from platform '%s'",

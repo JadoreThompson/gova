@@ -12,12 +12,13 @@ class ActionSettings(BaseModel):
 
 
 def parse_action_configs(
-    raw: dict[str, dict] | None,
+    raw: dict[Any, Any] | None,
 ) -> dict[str, ActionSettings]:
     configs: dict[str, ActionSettings] = {}
     for key, value in (raw or {}).items():
+        normalized_key = str(getattr(key, "value", key))
         try:
-            configs[str(key)] = ActionSettings.model_validate(value)
+            configs[normalized_key] = ActionSettings.model_validate(value)
         except ValidationError:
             # An invalid config is unsafe; leave it out so the safe default
             # (requires_approval=True) applies.
@@ -27,10 +28,21 @@ def parse_action_configs(
 
 def requires_approval(
     action_type: Any,
-    configs: dict[str, ActionSettings] | None,
+    configs: dict[Any, Any] | None,
 ) -> bool:
-    value = getattr(action_type, "value", action_type)
-    settings = (configs or {}).get(str(value))
+    value = str(getattr(action_type, "value", action_type))
+    settings: Any = None
+    for key, candidate in (configs or {}).items():
+        if str(getattr(key, "value", key)) == value:
+            settings = candidate
+            break
     if settings is None:
         return True
-    return settings.requires_approval
+    if isinstance(settings, ActionSettings):
+        return settings.requires_approval
+    if isinstance(settings, dict):
+        try:
+            return ActionSettings.model_validate(settings).requires_approval
+        except ValidationError:
+            return True
+    return bool(getattr(settings, "requires_approval", True))

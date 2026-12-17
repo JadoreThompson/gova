@@ -1,26 +1,19 @@
 import logging
 import uuid
-from datetime import timedelta
 
 import discord
 
-from moderator.enums import ModeratorPlatform
-from config import KAFKA_MODERATOR_ACTIONS_TOPIC
-from core.db.session import get_db_session
 from event.publisher import EventPublisher
-from lib.util import get_datetime
-from moderator.action.discord import (
-    DiscordAction,
-    DiscordReplyAction,
-    DiscordTimeoutAction,
-    DiscordActionType,
+from moderator.action.setting import (
+    ActionSettings,
+    requires_approval,
 )
-from moderator.action.setting import ActionSettings
 from moderator.agent.discord import evaluate_discord_message
-from moderator.service.base import BaseModeratorService
 from moderator.conversation.discord import MinifiedDiscordMessage
 from moderator.conversation.manager import ConversationManager
-from moderator.event import ModeratorActionEvent
+from moderator.enums import ModeratorPlatform
+from moderator.event import ModeratorActionProposal
+from moderator.service.base import BaseModeratorService
 
 
 class DiscordModeratorService(BaseModeratorService):
@@ -30,9 +23,9 @@ class DiscordModeratorService(BaseModeratorService):
         conversation_manager: ConversationManager,
         guild_id: int,
         policy: str,
-        event_publisher: EventPublisher,
+        event_publisher: EventPublisher | None = None,
         batch_window: int = 60,
-        action_configs: dict[DiscordActionType, ActionSettings] | None = None,
+        action_configs: dict[str, ActionSettings] | None = None,
     ):
         """
         Args:
@@ -45,7 +38,6 @@ class DiscordModeratorService(BaseModeratorService):
         self._guild_id = guild_id
         self._conversation_manager = conversation_manager
         self._policy = policy
-        self._event_publisher = event_publisher
         self._batch_window = batch_window
         self._action_configs = action_configs or {}
         self._logger = logging.getLogger(f"{self.__class__.__name__}::{self._id}")
@@ -65,10 +57,15 @@ class DiscordModeratorService(BaseModeratorService):
     def set_policy(self, policy: str):
         self._policy = policy
 
+    def set_action_configs(self, action_configs: dict[str, ActionSettings]):
+        self._action_configs = action_configs
+
     def get_policy(self) -> str:
         return self._policy
 
-    async def process_message(self, message: discord.Message):
+    async def process_message(
+        self, message: discord.Message
+    ) -> ModeratorActionProposal | None:
         if message.guild.id != self._guild_id:
             raise ValueError(
                 f"Message {message.id} from guild {message.guild.id} is not from the configured guild {self._guild_id}"
@@ -84,8 +81,32 @@ class DiscordModeratorService(BaseModeratorService):
             self._policy,
         )
 
-        if evaluation.action is not None:
-            await self.execute_action(evaluation.action, message)
+        if evaluation.action is None:
+            return None
+
+        action = evaluation.action
+        target_user_id = getattr(action, "user_id", None)
+        return ModeratorActionProposal(
+            platform=self.platform,
+            action=action,
+            message_id=message.id,
+            platform_user_id=str(
+                target_user_id
+                if target_user_id is not None
+                else message.author.id
+            ),
+            context={
+                "guild_id": str(message.guild.id),
+                "channel_id": str(message.channel.id),
+                "author_id": str(message.author.id),
+                "author_name": getattr(message.author, "name", None),
+                "message_content": message.content,
+            },
+            reason=evaluation.reason,
+            requires_approval=requires_approval(
+                action.type, self._action_configs
+            ),
+        )
 
     async def _get_message_conversation(
         self, message: discord.Message
@@ -140,35 +161,3 @@ class DiscordModeratorService(BaseModeratorService):
                 await walk_reply_chain(recent)
 
         return sorted(buffer.values(), key=lambda msg: msg.created_at)
-
-    async def execute_action(
-        self, action: DiscordAction, message: discord.Message
-    ) -> None:
-        event = ModeratorActionEvent(
-            moderator_id=self._id, action=action, message_id=message.id
-        )
-        async with get_db_session() as db_sess:
-            await self._event_publisher.publish(
-                event, KAFKA_MODERATOR_ACTIONS_TOPIC, db_sess
-            )
-
-        if self._action_configs and (
-            action.type not in self._action_configs
-            or self._action_configs[action.type].requires_approval
-        ):
-            self._logger.warning(
-                f"Lack permission for action type {action.type} for message {message.id}"
-            )
-            return
-
-        if action.type == DiscordActionType.REPLY:
-            _action: DiscordReplyAction = action  # type: ignore
-            await message.reply(_action.content)
-        elif action.type == DiscordActionType.TIMEOUT:
-            _action: DiscordTimeoutAction = action  # type: ignore
-            timeout_until = get_datetime() + timedelta(seconds=_action.duration)
-            await message.author.timeout(timeout_until)
-        elif action.type == DiscordActionType.KICK:
-            await message.guild.kick(message.author)
-        else:
-            raise ValueError(f"Unknown action type: {action.type}")
