@@ -7,7 +7,7 @@ from auth.exception import (
     DiscordAuthException,
     DiscordMissingScopesException,
 )
-from auth.model import PlatformToken
+from auth.model import DiscordBotAuthorization, PlatformToken
 from auth.service.discord.auth import DiscordAuthService
 from core.db.session import get_db_session
 from moderator.enums import ModeratorPlatform
@@ -52,6 +52,7 @@ def _make_service(
         client_id="test-client-id",
         client_secret="test-client-secret",
         redirect_uri="https://example.com/auth/discord/oauth?type=user",
+        bot_redirect_uri="https://example.com/auth/discord/oauth?type=bot",
         session=FakeSession(handler),
     )
     return service, calls
@@ -149,4 +150,62 @@ async def test_exchange_code_rejects_error_response(create_user):
         await service.exchange_code("bad-code")
 
 
+@pytest.mark.asyncio(loop_scope="session")
+async def test_handle_bot_callback_persists_authorization(create_user):
+    user_id = create_user()
+    service, calls = _make_service(
+        scopes="bot",
+        guild={"id": "987654321", "name": "Test Guild"},
+    )
 
+    async with get_db_session() as db_sess:
+        result = await service.handle_bot_callback("bot-code", user_id, db_sess)
+        await db_sess.commit()
+
+    assert result.user_id == user_id
+    assert result.guild_id == "987654321"
+    assert result.scopes == ["bot"]
+    token_call = next(call for call in calls if call[0] == "POST")
+    assert token_call[2]["data"]["redirect_uri"] == (
+        "https://example.com/auth/discord/oauth?type=bot"
+    )
+
+    async with get_db_session() as db_sess:
+        stored = await db_sess.scalar(
+            sa.select(DiscordBotAuthorization).where(
+                DiscordBotAuthorization.user_id == user_id
+            )
+        )
+    assert stored is not None
+    assert stored.token == "access-1"
+    assert stored.guild_id == "987654321"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_handle_bot_callback_accepts_empty_scope_with_guild(create_user):
+    user_id = create_user()
+    service, _ = _make_service(
+        scopes="",
+        guild={"id": "987654321", "name": "Test Guild"},
+    )
+
+    async with get_db_session() as db_sess:
+        result = await service.handle_bot_callback("bot-code", user_id, db_sess)
+        await db_sess.commit()
+
+    assert result.guild_id == "987654321"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_handle_bot_callback_rejects_missing_bot_scope(create_user):
+    user_id = create_user()
+    service, _ = _make_service(
+        scopes="identify",
+        guild={"id": "987654321", "name": "Test Guild"},
+    )
+
+    with pytest.raises(DiscordMissingScopesException) as exc_info:
+        async with get_db_session() as db_sess:
+            await service.handle_bot_callback("bot-code", user_id, db_sess)
+
+    assert exc_info.value.missing_scopes == ("bot",)

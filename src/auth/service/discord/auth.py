@@ -12,13 +12,15 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.exception import DiscordAuthException, DiscordMissingScopesException
-from auth.model import PlatformToken
+from auth.model import DiscordBotAuthorization, PlatformToken
 from auth.schema import (
+    DiscordBotAuthorizationResponse,
     DiscordTokenResponse,
     DiscordUserResponse,
     PlatformTokenResponse,
 )
 from config import (
+    DISCORD_BOT_REDIRECT_URI,
     DISCORD_CLIENT_ID,
     DISCORD_CLIENT_SECRET,
     DISCORD_REDIRECT_URI,
@@ -36,6 +38,7 @@ DISCORD_USERS_ME_GUILDS_URL = f"{DISCORD_API_BASE_URL}/users/@me/guilds"
 
 DISCORD_OAUTH_SCOPES = ("identify", "guilds")
 DISCORD_USER_OAUTH_SCOPES = DISCORD_OAUTH_SCOPES
+DISCORD_BOT_OAUTH_SCOPES = ("bot",)
 
 
 class DiscordAuthService:
@@ -45,21 +48,25 @@ class DiscordAuthService:
         client_id: str = DISCORD_CLIENT_ID,
         client_secret: str = DISCORD_CLIENT_SECRET,
         redirect_uri: str = DISCORD_REDIRECT_URI,
+        bot_redirect_uri: str = DISCORD_BOT_REDIRECT_URI,
         token_url: str = DISCORD_TOKEN_URL,
         authorize_url: str = DISCORD_AUTHORIZE_URL,
         users_me_url: str = DISCORD_USERS_ME_URL,
         users_me_guilds_url: str = DISCORD_USERS_ME_GUILDS_URL,
         scopes: Iterable[str] = DISCORD_OAUTH_SCOPES,
+        bot_scopes: Iterable[str] = DISCORD_BOT_OAUTH_SCOPES,
         session: aiohttp.ClientSession | None = None,
     ) -> None:
         self._client_id = client_id
         self._client_secret = client_secret
         self._redirect_uri = redirect_uri
+        self._bot_redirect_uri = bot_redirect_uri
         self._token_url = token_url
         self._authorize_url = authorize_url
         self._users_me_url = users_me_url
         self._users_me_guilds_url = users_me_guilds_url
         self._scopes = tuple(scopes)
+        self._bot_scopes = tuple(bot_scopes)
         self._session = session
         self._logger = logging.getLogger(self.__class__.__name__)
 
@@ -76,14 +83,20 @@ class DiscordAuthService:
         self,
         *,
         state: str | None = None,
+        bot: bool = False,
+        permissions: str | int | None = None,
         response_type: str = "code",
     ) -> str:
+        redirect_uri = self._bot_redirect_uri if bot else self._redirect_uri
+        scopes = self._bot_scopes if bot else self._scopes
         params = {
             "client_id": self._client_id,
-            "redirect_uri": self._redirect_uri,
+            "redirect_uri": redirect_uri,
             "response_type": response_type,
-            "scope": " ".join(self._scopes),
+            "scope": " ".join(scopes),
         }
+        if permissions is not None:
+            params["permissions"] = str(permissions)
         if state:
             params["state"] = state
         return f"{self._authorize_url}?{urlencode(params)}"
@@ -92,6 +105,23 @@ class DiscordAuthService:
         self, *, state: str | None = None, force_verify: bool = False
     ) -> str:
         url = self.build_authorize_url(state=state)
+        if force_verify:
+            separator = "&" if "?" in url else "?"
+            url = f"{url}{separator}prompt=consent"
+        return url
+
+    def generate_bot_oauth_url(
+        self,
+        *,
+        state: str | None = None,
+        force_verify: bool = False,
+        permissions: str | int | None = None,
+    ) -> str:
+        url = self.build_authorize_url(
+            state=state,
+            bot=True,
+            permissions=permissions,
+        )
         if force_verify:
             separator = "&" if "?" in url else "?"
             url = f"{url}{separator}prompt=consent"
@@ -156,6 +186,10 @@ class DiscordAuthService:
     async def exchange_code(self, code: str) -> DiscordTokenResponse:
         """Exchange a Discord user authorization code for an access token."""
         return await self._exchange_code(code, self._redirect_uri)
+
+    async def exchange_bot_code(self, code: str) -> DiscordTokenResponse:
+        """Exchange a Discord bot authorization code for an access token."""
+        return await self._exchange_code(code, self._bot_redirect_uri)
 
     async def fetch_profile(self, access_token: str) -> DiscordUserResponse:
         """Fetch the Discord profile for the given access token."""
@@ -294,6 +328,73 @@ class DiscordAuthService:
         db_sess: AsyncSession,
     ) -> PlatformTokenResponse:
         return await self.connect(user_id, code, db_sess)
+
+    async def connect_bot(
+        self,
+        user_id: uuid.UUID,
+        code: str,
+        db_sess: AsyncSession,
+        *,
+        guild_id: str | None = None,
+    ) -> DiscordBotAuthorizationResponse:
+        """Handle the bot install callback and persist the authorization."""
+        tokens = await self._exchange_code(code, self._bot_redirect_uri)
+        scopes = self.parse_scopes(tokens.scope)
+        guild = tokens.guild if isinstance(tokens.guild, dict) else None
+        resolved_guild_id = guild_id or (
+            str(guild.get("id")) if guild and guild.get("id") is not None else None
+        )
+
+        # Discord documents that a bot-only authorization may return an empty
+        # access-token scope while still returning the guild that was joined.
+        # Reject any explicit scope list that lacks `bot`.
+        if "bot" not in scopes:
+            if scopes or (guild is None and resolved_guild_id is None):
+                self._require_scopes(scopes, self._bot_scopes)
+
+        user = await db_sess.get(User, user_id)
+        if user is None:
+            raise UserNotFoundException()
+
+        now = get_datetime()
+        expires_at = now + timedelta(seconds=tokens.expires_in)
+        authorization = await db_sess.scalar(
+            sa.select(DiscordBotAuthorization).where(
+                DiscordBotAuthorization.user_id == user_id
+            )
+        )
+        if authorization is None:
+            authorization = DiscordBotAuthorization(
+                user_id=user_id,
+                guild_id=resolved_guild_id,
+                token=tokens.access_token,
+                refresh_token=tokens.refresh_token,
+                scopes=scopes,
+                expires_at=expires_at,
+            )
+            db_sess.add(authorization)
+        else:
+            authorization.guild_id = resolved_guild_id
+            authorization.token = tokens.access_token
+            authorization.refresh_token = tokens.refresh_token
+            authorization.scopes = scopes
+            authorization.expires_at = expires_at
+
+        await db_sess.flush()
+        await db_sess.refresh(authorization)
+        return DiscordBotAuthorizationResponse.from_model(authorization)
+
+    async def handle_bot_callback(
+        self,
+        code: str,
+        user_id: uuid.UUID,
+        db_sess: AsyncSession,
+        *,
+        guild_id: str | None = None,
+    ) -> DiscordBotAuthorizationResponse:
+        return await self.connect_bot(
+            user_id, code, db_sess, guild_id=guild_id
+        )
 
 
 DiscordOAuthService = DiscordAuthService

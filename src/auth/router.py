@@ -22,6 +22,7 @@ from core.redis.client import RedisClientFactory
 from security.jwt.schema import JWTPayload
 from .exception import InvalidCredentialsException, TwitchAuthException
 from .schema import (
+    DiscordBotOAuthCallbackRequest,
     DiscordOAuthCallbackRequest,
     ForgotPasswordRequest,
     LoginRequest,
@@ -162,3 +163,15 @@ async def discord_oauth_callback(
     service: DiscordAuthService = Depends(get_discord_auth_service),
 ):
     await service.handle_callback(body.code, jwt.sub, db_sess)
+
+
+@router.post("/discord/oauth/bot", status_code=status.HTTP_204_NO_CONTENT)
+async def discord_oauth_bot_callback(
+    body: DiscordBotOAuthCallbackRequest,
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: DiscordAuthService = Depends(get_discord_auth_service),
+):
+    await service.handle_bot_callback(
+        body.code, jwt.sub, db_sess, guild_id=body.guild_id
+    )

@@ -41,6 +41,7 @@ def _make_service(scope: str) -> DiscordAuthService:
         client_id="test-client-id",
         client_secret="test-client-secret",
         redirect_uri="https://example.com/auth/discord/oauth?type=user",
+        bot_redirect_uri="https://example.com/auth/discord/oauth?type=bot",
         session=FakeSession(handler),
     )
 
@@ -97,3 +98,19 @@ async def test_discord_oauth_callback_missing_scope_returns_error(
     assert response.json() == {
         "detail": "Missing required Discord OAuth scopes: guilds"
     }
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_discord_bot_oauth_callback_returns_204(
+    create_user, override_discord_dependencies
+):
+    user_id = create_user()
+    override_discord_dependencies(user_id, _make_service("bot"))
+
+    async with _client() as client:
+        response = await client.post(
+            "/api/v1/auth/discord/oauth/bot",
+            json={"code": "bot-code", "guild_id": "987654321"},
+        )
+
+    assert response.status_code == 204
