@@ -7,12 +7,14 @@ from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from lib.util import get_datetime
 from moderator.action.discord import DiscordAction
+from moderator.action.enums import ActionStatus
 from moderator.action.twitch import TwitchAction
 from moderator.enums import ModeratorPlatform
 
 
 class ModeratorEventType(str, Enum):
     ACTION = "action"
+    ACTION_REQUEST = "action_request"
     STARTED = "started"
     STOPPED = "stopped"
     START = "start"
@@ -31,11 +33,16 @@ _discord_action_adapter = TypeAdapter(DiscordAction)
 _twitch_action_adapter = TypeAdapter(TwitchAction)
 
 
-class ModeratorActionEvent(ModeratorEvent):
-    type: Literal[ModeratorEventType.ACTION] = ModeratorEventType.ACTION
+class ModeratorActionProposal(BaseModel):
+    """An action proposed by a moderator evaluation before event metadata."""
+
     platform: ModeratorPlatform = ModeratorPlatform.DISCORD
     action: DiscordAction | TwitchAction
     message_id: str | int
+    platform_user_id: str | None = None
+    reason: str | None = None
+    context: dict[str, Any] = Field(default_factory=dict)
+    requires_approval: bool = True
 
     @model_validator(mode="before")
     @classmethod
@@ -63,6 +70,23 @@ class ModeratorActionEvent(ModeratorEvent):
         coerced = dict(data)
         coerced["action"] = adapter.validate_python(data["action"])
         return coerced
+
+
+class ModeratorActionEvent(ModeratorActionProposal, ModeratorEvent):
+    type: Literal[ModeratorEventType.ACTION] = ModeratorEventType.ACTION
+    action_id: uuid.UUID
+    platform_community_id: str = ""
+    status: ActionStatus = ActionStatus.AWAITING_APPROVAL
+    error_msg: str | None = None
+    executed_at: datetime | None = None
+
+
+class ModeratorActionRequestEvent(ModeratorEvent):
+    type: Literal[ModeratorEventType.ACTION_REQUEST] = (
+        ModeratorEventType.ACTION_REQUEST
+    )
+    action_id: uuid.UUID
+    approved_by: uuid.UUID | None = None
 
 
 class ModeratorStartEvent(ModeratorEvent):
@@ -103,6 +127,7 @@ ModeratorInboundEvent = Annotated[
 ModeratorEventUnion = Annotated[
     (
         ModeratorActionEvent
+        | ModeratorActionRequestEvent
         | ModeratorStartEvent
         | ModeratorStartedEvent
         | ModeratorStopEvent
