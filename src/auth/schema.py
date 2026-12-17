@@ -101,10 +101,10 @@ class DiscordBotOAuthCallbackRequest(DiscordOAuthCallbackRequest):
 
 class TwitchTokenResponse(BaseModel):
     access_token: str
-    refresh_token: str
+    refresh_token: str | None = None
     expires_in: int
-    scope: str | list[str]
-    token_type: str
+    scope: str | list[str] = ""
+    token_type: str = "bearer"
 
 
 class DiscordTokenResponse(BaseModel):
@@ -114,6 +114,18 @@ class DiscordTokenResponse(BaseModel):
     scope: str | list[str] = ""
     token_type: str = "Bearer"
     guild: dict | None = None
+
+
+class TwitchUserResponse(BaseModel):
+    id: str
+    login: str
+    display_name: str
+    profile_image_url: str | None = None
+    email: str | None = None
+    broadcaster_type: str | None = None
+    description: str | None = None
+    type: str | None = None
+    created_at: datetime | None = None
 
 
 class DiscordUserResponse(BaseModel):

@@ -18,6 +18,7 @@ from core.redis.client import RedisClientFactory
 from event.publisher import AIOKafkaEventPublisher, EventPublisher
 from moderator.service.moderator import ModeratorService
 from platform.token import PlatformTokenService
+from platform.twitch.service import TwitchConnectionService
 from security.jwt.exception import JwtException
 from security.jwt.schema import JWTPayload
 from security.jwt.service import JWTService
@@ -88,6 +89,13 @@ def get_discord_auth_service() -> DiscordAuthService:
 
 def get_platform_token_service() -> PlatformTokenService:
     return _get_or_create_object(PlatformTokenService)
+
+
+def get_twitch_connection_service(
+    twitch_auth: TwitchAuthService = Depends(get_twitch_auth_service),
+    token_service: PlatformTokenService = Depends(get_platform_token_service),
+) -> TwitchConnectionService:
+    return TwitchConnectionService(twitch_auth, token_service)
 
 
 async def depends_jwt(req: Request) -> JWTPayload:

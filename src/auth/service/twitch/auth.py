@@ -13,7 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.event import TwitchSubscriptionRequestedEvent
 from auth.exception import TwitchAuthException
 from auth.model import PlatformToken
-from auth.schema import PlatformTokenResponse, TwitchTokenResponse
+from auth.schema import (
+    PlatformTokenResponse,
+    TwitchTokenResponse,
+    TwitchUserResponse,
+)
 from config import (
     KAFKA_TWITCH_EVENTS_TOPIC,
     TWITCH_CLIENT_ID,
@@ -26,6 +30,7 @@ from moderator.enums import ModeratorPlatform
 
 TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 TWITCH_AUTHORIZE_URL = "https://id.twitch.tv/oauth2/authorize"
+TWITCH_USERS_URL = "https://api.twitch.tv/helix/users"
 TWITCH_OAUTH_SCOPES = (
     "user:read:chat",
     "user:write:chat",
@@ -44,6 +49,7 @@ class TwitchAuthService:
         redirect_uri: str = TWITCH_REDIRECT_URI,
         token_url: str = TWITCH_TOKEN_URL,
         authorize_url: str = TWITCH_AUTHORIZE_URL,
+        users_url: str = TWITCH_USERS_URL,
         scopes: tuple[str, ...] = TWITCH_OAUTH_SCOPES,
         session: aiohttp.ClientSession | None = None,
     ) -> None:
@@ -53,6 +59,7 @@ class TwitchAuthService:
         self._redirect_uri = redirect_uri
         self._token_url = token_url
         self._authorize_url = authorize_url
+        self._users_url = users_url
         self._scopes = tuple(scopes)
         self._session = session
         self._logger = logging.getLogger(self.__class__.__name__)
@@ -158,6 +165,49 @@ class TwitchAuthService:
             self._logger.warning("Twitch token refresh failed: %s", exc)
             raise TwitchAuthException("Twitch token refresh failed") from exc
 
+    async def fetch_profile(self, access_token: str) -> TwitchUserResponse:
+        """Fetch the Twitch profile for the given access token."""
+        try:
+            async with self._client() as client:
+                async with client.get(
+                    self._users_url,
+                    headers={
+                        "Authorization": f"Bearer {access_token}",
+                        "Client-Id": self._client_id,
+                    },
+                ) as response:
+                    if response.status != 200:
+                        body = await response.text()
+                        self._logger.warning(
+                            "Twitch profile fetch failed with status %s: %s",
+                            response.status,
+                            body,
+                        )
+                        raise TwitchAuthException(
+                            "Twitch profile fetch failed"
+                        )
+                    payload = await response.json()
+                    data = (
+                        payload.get("data", [])
+                        if isinstance(payload, dict)
+                        else []
+                    )
+                    if not isinstance(data, list) or not data:
+                        raise TwitchAuthException(
+                            "Twitch profile fetch failed"
+                        )
+                    return TwitchUserResponse.model_validate(data[0])
+        except TwitchAuthException:
+            raise
+        except (
+            aiohttp.ClientError,
+            TimeoutError,
+            ValueError,
+            ValidationError,
+        ) as exc:
+            self._logger.warning("Twitch profile fetch failed: %s", exc)
+            raise TwitchAuthException("Twitch profile fetch failed") from exc
+
     async def connect(
         self,
         user_id: uuid.UUID,
@@ -166,12 +216,13 @@ class TwitchAuthService:
     ) -> PlatformTokenResponse:
         """Link a user's Twitch account by storing the exchanged tokens."""
         tokens = await self.exchange_code(code)
-        expires_at = get_datetime() + timedelta(seconds=tokens.expires_in)
         scopes = (
             [s for s in tokens.scope.split(" ") if s]
             if isinstance(tokens.scope, str)
             else list(tokens.scope)
         )
+        profile = await self.fetch_profile(tokens.access_token)
+        expires_at = get_datetime() + timedelta(seconds=tokens.expires_in)
 
         platform_token = await db_sess.scalar(
             sa.select(PlatformToken).where(
@@ -185,6 +236,8 @@ class TwitchAuthService:
                 platform=ModeratorPlatform.TWITCH,
                 token=tokens.access_token,
                 refresh_token=tokens.refresh_token,
+                platform_user_id=profile.id,
+                platform_login=profile.login,
                 scopes=scopes,
                 expires_at=expires_at,
             )
@@ -192,6 +245,8 @@ class TwitchAuthService:
         else:
             platform_token.token = tokens.access_token
             platform_token.refresh_token = tokens.refresh_token
+            platform_token.platform_user_id = profile.id
+            platform_token.platform_login = profile.login
             platform_token.scopes = scopes
             platform_token.expires_at = expires_at
 
