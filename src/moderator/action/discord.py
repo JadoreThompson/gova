@@ -10,7 +10,7 @@ class DiscordActionType(str, Enum):
     KICK = "kick"
     TIMEOUT = "timeout"
 
-
+# TODO: Remove reply_to
 class DiscordReplyAction(BaseAction):
     type: Literal[DiscordActionType.REPLY] = Field(DiscordActionType.REPLY, frozen=True)
     guild_id: int

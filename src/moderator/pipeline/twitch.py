@@ -7,7 +7,7 @@ from moderator.enums import ModeratorPlatform
 from moderator.pipeline.base import IngestionPipeline
 from moderator.service.schema import ChannelMessage
 
-
+# TODO: Create twitch account for bot and update env variables
 class TwitchIngestionPipeline(IngestionPipeline):
     def __init__(
         self, client: twitchio.AutoClient, event_publisher: EventPublisher

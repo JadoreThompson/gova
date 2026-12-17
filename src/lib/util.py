@@ -22,6 +22,7 @@ def get_uuid() -> uuid.UUID:
     return uuid.uuid4()
 
 
+# TODO: Rename platform package
 def use_application_platform_package() -> None:
     """Make ``platform.*`` imports resolve to the application package.
 

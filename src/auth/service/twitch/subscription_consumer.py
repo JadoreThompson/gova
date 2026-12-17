@@ -32,7 +32,7 @@ class _CancelTarget:
     subscription_id: str | None
     broadcaster_user_id: str | None
 
-
+# TODO: Implement DLQ class
 class TwitchSubscriptionConsumer:
     """Consumes Twitch subscription events and applies them to Twitch + DB."""
 
