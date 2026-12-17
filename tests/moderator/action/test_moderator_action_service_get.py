@@ -32,6 +32,7 @@ async def test_get_returns_the_action(moderator_service, create_user):
 
     assert action.id == event.action.id
     assert action.context == event.execution_context()
+    assert action.audit_logs == []
 
 
 @pytest.mark.asyncio(loop_scope="session")

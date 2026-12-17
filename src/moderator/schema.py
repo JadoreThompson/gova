@@ -129,3 +129,7 @@ class ModeratorActionAuditLogResponse(BaseModel):
 
 class ModeratorActionDetailResponse(ModeratorActionResponse):
     audit_logs: list[ModeratorActionAuditLogResponse] = Field(default_factory=list)
+
+
+class ModeratorActionDecision(BaseModel):
+    action_id: uuid.UUID

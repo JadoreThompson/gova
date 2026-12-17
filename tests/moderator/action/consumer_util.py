@@ -90,3 +90,14 @@ def make_kafka_consumer(*batches: dict[TopicPartition, list]) -> MagicMock:
     kafka.commit = AsyncMock()
     kafka.seek = MagicMock()
     return kafka
+
+
+async def outbox_payloads(action_id: uuid.UUID, topic: str) -> list[str]:
+    async with get_db_session() as db_sess:
+        result = await db_sess.scalars(
+            sa.select(EventOutbox.payload).where(
+                EventOutbox.topic == topic,
+                EventOutbox.payload.contains(str(action_id)),
+            )
+        )
+        return list(result.all())

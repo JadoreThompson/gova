@@ -7,21 +7,42 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from config import KAFKA_MODERATOR_ACTIONS_TOPIC
+from event.publisher import EventPublisher
 from lib.util import get_datetime
-from moderator.enums import ModeratorActionStatus
-from moderator.event import ActionRequestedEvent
-from moderator.exception import ModeratorActionNotFoundException
+from moderator.enums import ModeratorActionAuditEvent, ModeratorActionStatus
+from moderator.event import ActionRequestedEvent, action_requested_event_adapter
+from moderator.exception import (
+    ModeratorActionNotAwaitingApprovalException,
+    ModeratorActionNotFoundException,
+)
 from moderator.model import Moderator, ModeratorAction
-from moderator.schema import ModeratorActionResponse
+from moderator.schema import (
+    ModeratorActionAuditLogCreate,
+    ModeratorActionDetailResponse,
+    ModeratorActionResponse,
+)
+from moderator.service.audit import ModeratorActionAuditService
 from moderator.service.moderator import ModeratorService
 
 
 class ModeratorActionService:
-    """Persists moderator action state. Audit logging lives in
-    ``ModeratorActionAuditService``."""
+    """Persists moderator action state.
 
-    def __init__(self, moderator_service: ModeratorService) -> None:
+    Audit entries are written through ``ModeratorActionAuditService``, which
+    stays independent of action state; this service only coordinates the two
+    for user decisions.
+    """
+
+    def __init__(
+        self,
+        moderator_service: ModeratorService,
+        audit_service: ModeratorActionAuditService,
+        event_publisher: EventPublisher,
+    ) -> None:
         self._moderator_service = moderator_service
+        self._audit_service = audit_service
+        self._event_publisher = event_publisher
 
     async def list(
         self,
@@ -56,9 +77,106 @@ class ModeratorActionService:
         action_id: uuid.UUID,
         user_id: uuid.UUID,
         db_sess: AsyncSession,
-    ) -> ModeratorActionResponse:
+    ) -> ModeratorActionDetailResponse:
         action = await self._get_owned(moderator_id, action_id, user_id, db_sess)
+        audit_logs = await self._audit_service.list_for_action(action.id, db_sess)
+        return ModeratorActionDetailResponse(
+            **ModeratorActionResponse.from_model(action).model_dump(),
+            audit_logs=audit_logs,
+        )
+
+    async def approve(
+        self,
+        moderator_id: uuid.UUID,
+        action_id: uuid.UUID,
+        user_id: uuid.UUID,
+        db_sess: AsyncSession,
+    ) -> ModeratorActionResponse:
+        """Approves an action awaiting approval and requests its execution.
+
+        The status change, audit entry and ACTION_REQUESTED event (through the
+        outbox) commit together, so an approved action is always submitted.
+        """
+        requester = str(user_id)
+        action = await self._decide(
+            moderator_id,
+            action_id,
+            user_id,
+            ModeratorActionStatus.APPROVED,
+            ModeratorActionAuditEvent.APPROVED,
+            db_sess,
+        )
+        await self._event_publisher.publish(
+            self._to_requested_event(action, requester),
+            KAFKA_MODERATOR_ACTIONS_TOPIC,
+            db_sess,
+        )
         return ModeratorActionResponse.from_model(action)
+
+    async def reject(
+        self,
+        moderator_id: uuid.UUID,
+        action_id: uuid.UUID,
+        user_id: uuid.UUID,
+        db_sess: AsyncSession,
+    ) -> ModeratorActionResponse:
+        """Rejects an action awaiting approval. Rejected actions are final and
+        never submitted for execution."""
+        action = await self._decide(
+            moderator_id,
+            action_id,
+            user_id,
+            ModeratorActionStatus.REJECTED,
+            ModeratorActionAuditEvent.REJECTED,
+            db_sess,
+        )
+        return ModeratorActionResponse.from_model(action)
+
+    async def _decide(
+        self,
+        moderator_id: uuid.UUID,
+        action_id: uuid.UUID,
+        user_id: uuid.UUID,
+        status: ModeratorActionStatus,
+        audit_event: ModeratorActionAuditEvent,
+        db_sess: AsyncSession,
+    ) -> ModeratorAction:
+        action = await self._get_owned(
+            moderator_id, action_id, user_id, db_sess, lock=True
+        )
+        if action.status != ModeratorActionStatus.AWAITING_APPROVAL:
+            raise ModeratorActionNotAwaitingApprovalException()
+
+        action.status = status
+        action.updated_at = get_datetime()
+        # The requester comes from a JWT the router already validated, so the
+        # audit log records it as is.
+        await self._audit_service.record(
+            ModeratorActionAuditLogCreate(
+                action_id=action.id,
+                moderator_id=action.moderator_id,
+                event=audit_event,
+                requester=str(user_id),
+            ),
+            db_sess,
+        )
+        await db_sess.flush()
+        return action
+
+    @staticmethod
+    def _to_requested_event(
+        action: ModeratorAction, requester: str
+    ) -> ActionRequestedEvent:
+        return action_requested_event_adapter.validate_python(
+            {
+                "moderator_id": action.moderator_id,
+                "platform": action.platform,
+                "action": action.params,
+                **action.context,
+                "requester": requester,
+                "requires_approval": False,
+            }
+        )
 
     async def _get_owned(
         self,

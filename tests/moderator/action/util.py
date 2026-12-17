@@ -1,6 +1,7 @@
 import uuid
 
 from core.db.session import get_db_session
+from event.publisher import AIOKafkaEventPublisher
 from moderator.action.base import SYSTEM_REQUESTER
 from moderator.action.discord import (
     DiscordKickAction,
@@ -60,8 +61,12 @@ def make_twitch_event(
     return TwitchActionRequestedEvent(**values)
 
 
-def make_action_service(moderator_service) -> ModeratorActionService:
-    return ModeratorActionService(moderator_service)
+def make_action_service(moderator_service, event_publisher=None) -> ModeratorActionService:
+    return ModeratorActionService(
+        moderator_service,
+        ModeratorActionAuditService(),
+        event_publisher or AIOKafkaEventPublisher(),
+    )
 
 
 def make_audit_service() -> ModeratorActionAuditService:

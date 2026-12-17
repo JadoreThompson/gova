@@ -6,7 +6,12 @@ import uuid
 from fastapi import APIRouter, Depends, Query, WebSocket, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import depends_jwt, get_jwt_service, get_moderator_service
+from api.deps import (
+    depends_jwt,
+    get_jwt_service,
+    get_moderator_action_service,
+    get_moderator_service,
+)
 from config import (
     JWT_COOKIE_ALIAS,
     KAFKA_MODERATOR_ACTIONS_TOPIC,
@@ -14,14 +19,18 @@ from config import (
 )
 from core.db.session import get_db_session_dep
 from event.kafka import AIOKafkaConsumerFactory
-from moderator.enums import ModeratorPlatform
+from moderator.enums import ModeratorActionStatus, ModeratorPlatform
 from moderator.exception import ModeratorNotFoundException
 from moderator.schema import (
+    ModeratorActionDecision,
+    ModeratorActionDetailResponse,
+    ModeratorActionResponse,
     ModeratorCreate,
     ModeratorPolicyUpdate,
     ModeratorResponse,
     ModeratorUpdate,
 )
+from moderator.service.action import ModeratorActionService
 from moderator.service.moderator import ModeratorService
 from security.jwt.exception import JwtException
 from security.jwt.schema import JWTPayload
@@ -137,6 +146,57 @@ async def ping_moderator(
     service: ModeratorService = Depends(get_moderator_service),
 ):
     await service.ping(id, jwt.sub, db_sess)
+
+
+@router.get("/{id}/action", response_model=list[ModeratorActionResponse])
+async def list_moderator_actions(
+    id: uuid.UUID,
+    status: ModeratorActionStatus | None = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=100),
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: ModeratorActionService = Depends(get_moderator_action_service),
+):
+    actions, _ = await service.list(
+        id, jwt.sub, db_sess, status=status, page=page, limit=limit
+    )
+    return actions
+
+
+@router.get(
+    "/{id}/action/{action_id}", response_model=ModeratorActionDetailResponse
+)
+async def get_moderator_action(
+    id: uuid.UUID,
+    action_id: uuid.UUID,
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: ModeratorActionService = Depends(get_moderator_action_service),
+):
+    return await service.get(id, action_id, jwt.sub, db_sess)
+
+
+@router.post("/{id}/actions/approve", response_model=ModeratorActionResponse)
+async def approve_moderator_action(
+    id: uuid.UUID,
+    body: ModeratorActionDecision,
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: ModeratorActionService = Depends(get_moderator_action_service),
+):
+    return await service.approve(id, body.action_id, jwt.sub, db_sess)
+
+
+@router.post("/{id}/actions/reject", response_model=ModeratorActionResponse)
+async def reject_moderator_action(
+    id: uuid.UUID,
+    body: ModeratorActionDecision,
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: ModeratorActionService = Depends(get_moderator_action_service),
+):
+    return await service.reject(id, body.action_id, jwt.sub, db_sess)
 
 
 @router.websocket("/{id}/ws")

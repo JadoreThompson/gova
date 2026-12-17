@@ -26,6 +26,7 @@ from social_media.twitch.client import TwitchClientFactory
 
 async def _run_action_consumer(batch_size: int, interval: float) -> None:
     event_publisher = AIOKafkaEventPublisher()
+    audit_service = ModeratorActionAuditService()
     discord_client = discord.Client(intents=discord.Intents.default())
     twitch_client = TwitchClientFactory.create()
     kafka_consumer = AIOKafkaConsumerFactory.create(
@@ -44,8 +45,10 @@ async def _run_action_consumer(batch_size: int, interval: float) -> None:
                 ModeratorPlatform.DISCORD: DiscordActionExecutor(discord_client),
                 ModeratorPlatform.TWITCH: TwitchActionExecutor(twitch_client),
             },
-            action_service=ModeratorActionService(ModeratorService(event_publisher)),
-            audit_service=ModeratorActionAuditService(),
+            action_service=ModeratorActionService(
+                ModeratorService(event_publisher), audit_service, event_publisher
+            ),
+            audit_service=audit_service,
             dead_letter_router=DeadLetterRouter(
                 event_publisher,
                 retry_topic=KAFKA_MODERATOR_ACTIONS_RETRY_TOPIC,
