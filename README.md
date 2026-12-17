@@ -87,6 +87,42 @@ uv run src/main.py outbox --interval 5 --batch-size 100
 uv run src/main.py twitch consumer --interval 5 --batch-size 100
 ```
 
+## Discord OAuth
+
+The frontend receives Discord's redirect and then calls one of two authenticated
+callback endpoints with the authorization code in the JSON body (cookie JWT
+required):
+
+| Flow | Endpoint | Required scopes | Redirect URI |
+| --- | --- | --- | --- |
+| User connection | `POST /api/v1/auth/discord/oauth` | `identify`, `guilds` | `DISCORD_REDIRECT_URI` (e.g. `http://localhost:5173/auth/discord/oauth?type=user`) |
+| Bot installation | `POST /api/v1/auth/discord/oauth/bot` | `bot` | `DISCORD_BOT_REDIRECT_URI` (e.g. `http://localhost:5173/auth/discord/oauth?type=bot`) |
+
+Both endpoints accept a JSON body and return `204` on success. The user endpoint
+expects `{"code": "..."}`; the bot endpoint expects
+`{"code": "...", "guild_id": "..."}`. The user flow exchanges the code,
+validates that the token response granted `identify` and `guilds`, fetches the
+Discord profile from `/users/@me`, and persists the access token, refresh token,
+scopes, expiry, Discord user ID, and username. The bot flow
+exchanges the code with the bot redirect URI, validates the `bot` scope
+(`guild_id` in the request body or the returned `guild` object also confirms the
+install when Discord omits `bot` from the token scope), and records the bot
+authorization/guild.
+
+If the OAuth response is missing required scopes, the API returns `400` with an
+error detail such as `Missing required Discord OAuth scopes: guilds`.
+
+Configure `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI`,
+and `DISCORD_BOT_REDIRECT_URI` in `.env`. The redirect URIs registered in the
+Discord developer portal must exactly match the frontend callback URLs,
+including the `?type=user` / `?type=bot` query parameters. The frontend
+authorization URLs request the required scopes, for example:
+
+```text
+https://discord.com/oauth2/authorize?client_id=<client_id>&response_type=code&redirect_uri=<urlencoded user redirect URI>&scope=identify%20guilds
+https://discord.com/oauth2/authorize?client_id=<client_id>&response_type=code&redirect_uri=<urlencoded bot redirect URI>&scope=bot&permissions=8
+```
+
 ## Run tests
 
 ```bash
