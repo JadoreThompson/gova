@@ -35,6 +35,7 @@ TWITCH_OAUTH_SCOPES = (
     "user:read:chat",
     "user:write:chat",
     "user:bot",
+    "channel:bot",
     "moderator:manage:banned_users",
 )
 
