@@ -13,6 +13,11 @@ class ModeratorAlreadyExistsException(Exception):
         super().__init__("Moderator already exists for this community")
 
 
+class ModeratorActionNotFoundException(Exception):
+    def __init__(self):
+        super().__init__("Moderator action not found")
+
+
 class ModeratorExceptionHandler(ExceptionHandler):
     exceptions = {
         ModeratorNotFoundException: HTTPException(
@@ -22,5 +27,9 @@ class ModeratorExceptionHandler(ExceptionHandler):
         ModeratorAlreadyExistsException: HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Moderator already exists for this community",
+        ),
+        ModeratorActionNotFoundException: HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Moderator action not found",
         ),
     }

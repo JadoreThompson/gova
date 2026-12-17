@@ -7,7 +7,12 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from core.db.model import Base
 from core.db.util import datetime_tz, uuid_pk
-from moderator.enums import ModeratorPlatform, ModeratorStatus
+from moderator.enums import (
+    ModeratorActionAuditEvent,
+    ModeratorActionStatus,
+    ModeratorPlatform,
+    ModeratorStatus,
+)
 
 
 class Moderator(Base):
@@ -40,3 +45,60 @@ class Moderator(Base):
             name="ck_moderators_community_policy_not_empty",
         ),
     )
+
+
+class ModeratorAction(Base):
+    """Persisted state of a moderator action.
+
+    ``params`` holds the action model and ``context`` the execution context it
+    was requested with, so an approved action can be re-requested as is.
+    """
+
+    __tablename__ = "moderator_actions"
+
+    # The id of the action model, so redelivered events map to the same row.
+    id: Mapped[uuid.UUID] = mapped_column(sa.UUID(as_uuid=True), primary_key=True)
+    moderator_id: Mapped[uuid.UUID] = mapped_column(
+        sa.UUID(as_uuid=True),
+        sa.ForeignKey("moderators.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    platform: Mapped[ModeratorPlatform] = mapped_column(sa.String, nullable=False)
+    type: Mapped[str] = mapped_column(sa.String, nullable=False)
+    params: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    context: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    status: Mapped[ModeratorActionStatus] = mapped_column(
+        sa.String, default=ModeratorActionStatus.PENDING, nullable=False
+    )
+    requires_approval: Mapped[bool] = mapped_column(sa.Boolean, nullable=False)
+    requester: Mapped[str] = mapped_column(sa.String, nullable=False)
+    attempts: Mapped[int] = mapped_column(sa.Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = datetime_tz()
+    updated_at: Mapped[datetime] = datetime_tz()
+
+
+class ModeratorActionAuditLog(Base):
+    """Append-only audit trail of what happened to a moderator action.
+
+    Deliberately not linked to ``moderator_actions`` or ``users``: audit
+    entries are written independently of action state, and ``requester`` is
+    either a user id taken from an already validated JWT or ``"system"``.
+    """
+
+    __tablename__ = "moderator_action_audit_logs"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    action_id: Mapped[uuid.UUID] = mapped_column(
+        sa.UUID(as_uuid=True), nullable=False, index=True
+    )
+    moderator_id: Mapped[uuid.UUID] = mapped_column(
+        sa.UUID(as_uuid=True), nullable=False
+    )
+    event: Mapped[ModeratorActionAuditEvent] = mapped_column(
+        sa.String, nullable=False
+    )
+    requester: Mapped[str] = mapped_column(sa.String, nullable=False)
+    attempt: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    detail: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    created_at: Mapped[datetime] = datetime_tz()
