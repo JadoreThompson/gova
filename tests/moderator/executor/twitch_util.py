@@ -14,12 +14,12 @@ BROADCASTER_ID = "111"
 MESSAGE_ID = "msg-1"
 USER_ID = "444"
 
+# Execution context passed alongside the action, as ActionEventConsumer does.
+CONTEXT = {"broadcaster_id": BROADCASTER_ID, "message_id": MESSAGE_ID}
+
 
 def make_reply_action(**overrides) -> TwitchReplyAction:
     values = {
-        "broadcaster_id": BROADCASTER_ID,
-        "message_id": MESSAGE_ID,
-        "reply_to": MESSAGE_ID,
         "content": "Please keep it civil.",
     }
     values.update(overrides)
@@ -28,8 +28,6 @@ def make_reply_action(**overrides) -> TwitchReplyAction:
 
 def make_timeout_action(**overrides) -> TwitchTimeoutAction:
     values = {
-        "broadcaster_id": BROADCASTER_ID,
-        "message_id": MESSAGE_ID,
         "user_id": USER_ID,
         "duration": 600,
         "reason": "spam",
@@ -40,8 +38,6 @@ def make_timeout_action(**overrides) -> TwitchTimeoutAction:
 
 def make_ban_action(**overrides) -> TwitchBanAction:
     values = {
-        "broadcaster_id": BROADCASTER_ID,
-        "message_id": MESSAGE_ID,
         "user_id": USER_ID,
         "reason": "hate speech",
     }

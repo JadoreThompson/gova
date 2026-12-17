@@ -19,7 +19,7 @@ async def test_execute_reply_posts_reply_when_none_exists():
     executor = make_executor(discord_fake, http)
     action = make_reply_action()
 
-    result = await executor.execute_reply(action)
+    result = await executor.execute_reply(action, GUILD_ID, CHANNEL_ID, MESSAGE_ID)
 
     assert result.performed is True
     assert result.success is True
@@ -43,7 +43,7 @@ async def test_execute_reply_fetches_guild_and_channel_when_not_cached():
     discord_fake = FakeDiscord(cached=False)
     executor = make_executor(discord_fake, make_http_client({"messages": []}))
 
-    result = await executor.execute_reply(make_reply_action())
+    result = await executor.execute_reply(make_reply_action(), GUILD_ID, CHANNEL_ID, MESSAGE_ID)
 
     assert result.performed is True
     assert result.success is True
@@ -59,7 +59,7 @@ async def test_execute_reply_skips_when_reply_already_exists():
         discord_fake, make_http_client({"messages": [[{"id": "1"}]]})
     )
 
-    result = await executor.execute_reply(make_reply_action())
+    result = await executor.execute_reply(make_reply_action(), GUILD_ID, CHANNEL_ID, MESSAGE_ID)
 
     assert result.performed is False
     assert result.success is True
@@ -72,7 +72,7 @@ async def test_execute_reply_returns_failure_when_reply_raises():
     discord_fake.message.reply.side_effect = RuntimeError("missing permissions")
     executor = make_executor(discord_fake, make_http_client({"messages": []}))
 
-    result = await executor.execute_reply(make_reply_action())
+    result = await executor.execute_reply(make_reply_action(), GUILD_ID, CHANNEL_ID, MESSAGE_ID)
 
     assert result.performed is True
     assert result.success is False
@@ -85,7 +85,7 @@ async def test_execute_reply_returns_failure_when_search_fails():
     http.get.side_effect = RuntimeError("connection reset")
     executor = make_executor(discord_fake, http)
 
-    result = await executor.execute_reply(make_reply_action())
+    result = await executor.execute_reply(make_reply_action(), GUILD_ID, CHANNEL_ID, MESSAGE_ID)
 
     assert result.performed is True
     assert result.success is False

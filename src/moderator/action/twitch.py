@@ -11,16 +11,14 @@ class TwitchActionType(str, Enum):
     TIMEOUT = "timeout"
     BAN = "ban"
 
-# TODO: Remove reply_to
+
+# Action models only carry action parameters. The channel (broadcaster) and the
+# target message are execution context and travel on the ACTION_REQUESTED
+# event instead.
 class TwitchReplyAction(BaseAction):
     type: Literal[TwitchActionType.REPLY] = Field(TwitchActionType.REPLY, frozen=True)
-    broadcaster_id: str
-    message_id: str
     content: str = Field(
         ..., description="The public reply to post in the channel chat."
-    )
-    reply_to: str = Field(
-        ..., description="The id of the target message to reply to."
     )
 
 
@@ -28,8 +26,6 @@ class TwitchTimeoutAction(BaseAction):
     type: Literal[TwitchActionType.TIMEOUT] = Field(
         TwitchActionType.TIMEOUT, frozen=True
     )
-    broadcaster_id: str
-    message_id: str
     user_id: str = Field(
         ..., description="The id of the target message author to timeout."
     )
@@ -41,8 +37,6 @@ class TwitchTimeoutAction(BaseAction):
 
 class TwitchBanAction(BaseAction):
     type: Literal[TwitchActionType.BAN] = Field(TwitchActionType.BAN, frozen=True)
-    broadcaster_id: str
-    message_id: str
     user_id: str = Field(
         ..., description="The id of the target message author to ban."
     )

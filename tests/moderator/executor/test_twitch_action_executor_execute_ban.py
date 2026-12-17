@@ -18,7 +18,7 @@ async def test_execute_ban_bans_user_when_not_banned():
     http = make_http()
     action = make_ban_action()
 
-    result = await make_executor(http).execute_ban(action)
+    result = await make_executor(http).execute_ban(action, BROADCASTER_ID)
 
     assert result.performed is True
     assert result.success is True
@@ -42,7 +42,7 @@ async def test_execute_ban_bans_user_when_not_banned():
 async def test_execute_ban_skips_when_user_already_permanently_banned():
     http = make_http(banned_user(expires_at=None))
 
-    result = await make_executor(http).execute_ban(make_ban_action())
+    result = await make_executor(http).execute_ban(make_ban_action(), BROADCASTER_ID)
 
     assert result.performed is False
     assert result.success is True
@@ -53,7 +53,7 @@ async def test_execute_ban_skips_when_user_already_permanently_banned():
 async def test_execute_ban_bans_user_who_is_only_timed_out():
     http = make_http(banned_user(datetime.now(UTC) + timedelta(minutes=5)))
 
-    result = await make_executor(http).execute_ban(make_ban_action())
+    result = await make_executor(http).execute_ban(make_ban_action(), BROADCASTER_ID)
 
     assert result.performed is True
     assert result.success is True
@@ -65,7 +65,7 @@ async def test_execute_ban_returns_failure_when_ban_raises():
     http = make_http()
     http.post_ban_user.side_effect = RuntimeError("missing scope")
 
-    result = await make_executor(http).execute_ban(make_ban_action())
+    result = await make_executor(http).execute_ban(make_ban_action(), BROADCASTER_ID)
 
     assert result.performed is True
     assert result.success is False
@@ -77,7 +77,7 @@ async def test_execute_ban_returns_failure_when_precheck_raises():
     http = make_http()
     http.get_banned_users.side_effect = RuntimeError("unauthorized")
 
-    result = await make_executor(http).execute_ban(make_ban_action())
+    result = await make_executor(http).execute_ban(make_ban_action(), BROADCASTER_ID)
 
     assert result.success is False
     assert result.error_msg == "unauthorized"

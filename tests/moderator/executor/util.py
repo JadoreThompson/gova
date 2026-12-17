@@ -15,13 +15,12 @@ CHANNEL_ID = 222
 MESSAGE_ID = 333
 USER_ID = 444
 
+# Execution context passed alongside the action, as ActionEventConsumer does.
+CONTEXT = {"guild_id": GUILD_ID, "channel_id": CHANNEL_ID, "message_id": MESSAGE_ID}
+
 
 def make_reply_action(**overrides) -> DiscordReplyAction:
     values = {
-        "guild_id": GUILD_ID,
-        "channel_id": CHANNEL_ID,
-        "message_id": MESSAGE_ID,
-        "reply_to": MESSAGE_ID,
         "content": "Please keep it civil.",
     }
     values.update(overrides)
@@ -30,9 +29,6 @@ def make_reply_action(**overrides) -> DiscordReplyAction:
 
 def make_kick_action(**overrides) -> DiscordKickAction:
     values = {
-        "guild_id": GUILD_ID,
-        "channel_id": CHANNEL_ID,
-        "message_id": MESSAGE_ID,
         "user_id": USER_ID,
     }
     values.update(overrides)
@@ -41,9 +37,6 @@ def make_kick_action(**overrides) -> DiscordKickAction:
 
 def make_timeout_action(**overrides) -> DiscordTimeoutAction:
     values = {
-        "guild_id": GUILD_ID,
-        "channel_id": CHANNEL_ID,
-        "message_id": MESSAGE_ID,
         "user_id": USER_ID,
         "duration": 600,
         "timestamp": 1_800_000_000,

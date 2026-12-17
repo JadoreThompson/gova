@@ -10,23 +10,19 @@ class DiscordActionType(str, Enum):
     KICK = "kick"
     TIMEOUT = "timeout"
 
-# TODO: Remove reply_to
+
+# Action models only carry action parameters. Where the action happens (guild,
+# channel, target message) is execution context and travels on the
+# ACTION_REQUESTED event instead.
 class DiscordReplyAction(BaseAction):
     type: Literal[DiscordActionType.REPLY] = Field(DiscordActionType.REPLY, frozen=True)
-    guild_id: int
-    message_id: int
-    channel_id: int
     content: str = Field(
         ..., description="The public reply to post under the target message."
     )
-    reply_to: int = Field(..., description="The id of the target message to reply to.")
 
 
 class DiscordKickAction(BaseAction):
     type: Literal[DiscordActionType.KICK] = Field(DiscordActionType.KICK, frozen=True)
-    guild_id: int
-    message_id: int
-    channel_id: int
     user_id: int = Field(
         ..., description="The id of the target message author to kick."
     )
@@ -36,9 +32,6 @@ class DiscordTimeoutAction(BaseAction):
     type: Literal[DiscordActionType.TIMEOUT] = Field(
         DiscordActionType.TIMEOUT, frozen=True
     )
-    guild_id: int
-    message_id: int
-    channel_id: int
     user_id: int = Field(
         ..., description="The id of the target message author to timeout."
     )
