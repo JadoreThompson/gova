@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from platform.schema import UserConnectionResponse
 from user.model import User
 
 
@@ -51,13 +52,20 @@ class UserResponse(BaseModel):
     email: str
     created_at: datetime
     updated_at: datetime
+    connections: list[UserConnectionResponse] = Field(default_factory=list)
 
     @classmethod
-    def from_model(cls, user: User) -> "UserResponse":
+    def from_model(
+        cls,
+        user: User,
+        *,
+        connections: list[UserConnectionResponse] | None = None,
+    ) -> "UserResponse":
         return cls(
             id=user.id,
             username=user.username,
             email=user.email,
             created_at=user.created_at,
             updated_at=user.updated_at,
+            connections=list(connections) if connections is not None else [],
         )

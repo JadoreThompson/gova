@@ -40,6 +40,7 @@ async def test_register_verify_and_login_endpoints(
         )
         assert register_response.status_code == 201
         assert register_response.json()["email"] == request.email
+        assert register_response.json()["connections"] == []
         assert "verified_at" not in register_response.json()
 
         code = extract_verification_code(email_service.sent[-1])

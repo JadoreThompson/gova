@@ -1,8 +1,13 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import depends_jwt, get_user_service
+from api.deps import (
+    depends_jwt,
+    get_platform_connection_service,
+    get_user_service,
+)
 from core.db.session import get_db_session_dep
+from platform.service import PlatformConnectionService
 from security.jwt.schema import JWTPayload
 from .schema import UserResponse
 from .service import UserService
@@ -15,6 +20,10 @@ async def get_me(
     jwt: JWTPayload = Depends(depends_jwt),
     db_sess: AsyncSession = Depends(get_db_session_dep),
     service: UserService = Depends(get_user_service),
+    connection_service: PlatformConnectionService = Depends(
+        get_platform_connection_service
+    ),
 ):
     user = await service.get(jwt.sub, db_sess)
-    return user
+    connections = await connection_service.list_connections(jwt.sub, db_sess)
+    return user.model_copy(update={"connections": connections})

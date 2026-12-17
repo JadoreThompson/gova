@@ -112,6 +112,21 @@ authorization/guild.
 If the OAuth response is missing required scopes, the API returns `400` with an
 error detail such as `Missing required Discord OAuth scopes: guilds`.
 
+## Platform endpoints
+
+All endpoints require the JWT cookie (`depends_jwt`). Profile data is fetched
+live from the platform, and expired access tokens are refreshed using the stored
+refresh token. If a refresh fails, the API returns `401` with code
+`PLATFORM_RECONNECT_REQUIRED` so the client can restart OAuth. Missing
+connections return `404` with code `PLATFORM_NOT_CONNECTED`.
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /api/v1/discord/me` | Live Discord profile for the connected account (`id`, `username`, `avatar`). |
+| `GET /api/v1/discord/guilds` | Guilds the connected Discord account owns. Supports optional `search` for a case-insensitive name match across all owned guilds. |
+| `GET /api/v1/twitch/me` | Live Twitch profile (`id`, `display_name`, `created_at`) for the connected account from Helix `/users`. |
+| `GET /api/v1/me` | User profile with a live-fetched `connections` list. Each entry contains `platform`, `platform_user_id`, `avatar`, and `username`. Platforms whose profile fetch fails are omitted from the list. |
+
 Configure `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI`,
 and `DISCORD_BOT_REDIRECT_URI` in `.env`. The redirect URIs registered in the
 Discord developer portal must exactly match the frontend callback URLs,

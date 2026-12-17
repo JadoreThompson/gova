@@ -1,3 +1,7 @@
+from lib.util import use_application_platform_package
+
+use_application_platform_package()
+
 import click
 
 from cli.consumer import channel_messages
