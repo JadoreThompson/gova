@@ -15,7 +15,6 @@ from moderator.adapter.twitch import TwitchAdapter
 from moderator.service.consumer import ChannelMessageConsumer
 from moderator.registry import ModeratorRegistry
 from moderator.service.moderator import ModeratorService
-from social_media.twitch.client import TwitchClientFactory
 
 
 async def _run_consumer(batch_size: int, interval: float) -> None:
@@ -23,7 +22,6 @@ async def _run_consumer(batch_size: int, interval: float) -> None:
     moderator_service = ModeratorService(event_publisher)
     registry = ModeratorRegistry()
     discord_client = discord.Client(intents=discord.Intents.default())
-    twitch_client = TwitchClientFactory.create()
     kafka_consumer = AIOKafkaConsumerFactory.create(
         KAFKA_CHANNEL_MESSAGES_TOPIC, group_id=KAFKA_CHANNEL_MESSAGES_GROUP_ID, auto_offset_reset="earliest"
     )
@@ -36,7 +34,7 @@ async def _run_consumer(batch_size: int, interval: float) -> None:
             moderator_service=moderator_service,
             event_publisher=event_publisher,
             discord_adapter=DiscordAdapter(discord_client),
-            twitch_adapter=TwitchAdapter(client=twitch_client),
+            twitch_adapter=TwitchAdapter(),
             batch_size=batch_size,
             interval=interval,
             kafka_consumer=kafka_consumer,

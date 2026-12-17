@@ -8,21 +8,14 @@ import twitchio
 from config import KAFKA_MODERATOR_ACTIONS_TOPIC
 from core.db.session import get_db_session
 from event.publisher import EventPublisher
-from moderator.action.setting import ActionSettings
-from moderator.action.twitch import (
-    TwitchAction,
-    TwitchActionType,
-    TwitchBanAction,
-    TwitchReplyAction,
-    TwitchTimeoutAction,
-)
+from moderator.action.base import SYSTEM_REQUESTER
+from moderator.action.setting import ActionSettings, requires_approval
+from moderator.action.twitch import TwitchAction, TwitchActionType
 from moderator.agent.twitch import evaluate_twitch_message
 from moderator.service.base import BaseModeratorService
 from moderator.conversation.twitch import MinifiedTwitchMessage
 from moderator.enums import ModeratorPlatform
-from moderator.event import ModeratorActionEvent
-
-TWITCH_TIMEOUT_MAX_SECONDS = 1209600
+from moderator.event import TwitchActionRequestedEvent
 
 
 class TwitchModeratorService(BaseModeratorService):
@@ -87,52 +80,25 @@ class TwitchModeratorService(BaseModeratorService):
         )
 
         if evaluation.action is not None:
-            await self.execute_action(evaluation.action, message)
+            await self.request_action(evaluation.action, message)
 
-    async def execute_action(
+    async def request_action(
         self, action: TwitchAction, message: twitchio.ChatMessage
     ) -> None:
-        event = ModeratorActionEvent(
+        """Requests execution of ``action`` against ``message``.
+
+        The runtime never performs actions itself: ActionEventConsumer executes
+        them, or holds them for approval when the action settings require it.
+        """
+        event = TwitchActionRequestedEvent(
             moderator_id=self._id,
-            platform=self.platform,
             action=action,
-            message_id=message.id,
+            broadcaster_id=str(message.broadcaster.id),
+            message_id=str(message.id),
+            requester=SYSTEM_REQUESTER,
+            requires_approval=requires_approval(action.type, self._action_configs),
         )
         async with get_db_session() as db_sess:
             await self._event_publisher.publish(
                 event, KAFKA_MODERATOR_ACTIONS_TOPIC, db_sess
             )
-
-        if self._action_configs and (
-            action.type not in self._action_configs
-            or self._action_configs[action.type].requires_approval
-        ):
-            self._logger.warning(
-                f"Lack permission for action type {action.type} for message {message.id}"
-            )
-            return
-
-        if action.type == TwitchActionType.REPLY:
-            _action: TwitchReplyAction = action  # type: ignore
-            if self._bot_id:
-                await message.respond(_action.content, token_for=self._bot_id)
-            else:
-                await message.respond(_action.content)
-        elif action.type == TwitchActionType.TIMEOUT:
-            _action: TwitchTimeoutAction = action  # type: ignore
-            duration = max(
-                1, min(_action.duration, TWITCH_TIMEOUT_MAX_SECONDS)
-            )
-            await message.chatter.timeout(
-                moderator=self._bot_id,
-                duration=duration,
-                reason=_action.reason,
-            )
-        elif action.type == TwitchActionType.BAN:
-            _action: TwitchBanAction = action  # type: ignore
-            await message.chatter.ban(
-                moderator=self._bot_id,
-                reason=_action.reason,
-            )
-        else:
-            raise ValueError(f"Unknown action type: {action.type}")

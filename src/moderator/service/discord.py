@@ -1,6 +1,5 @@
 import logging
 import uuid
-from datetime import timedelta
 
 import discord
 
@@ -8,19 +7,14 @@ from moderator.enums import ModeratorPlatform
 from config import KAFKA_MODERATOR_ACTIONS_TOPIC
 from core.db.session import get_db_session
 from event.publisher import EventPublisher
-from lib.util import get_datetime
-from moderator.action.discord import (
-    DiscordAction,
-    DiscordReplyAction,
-    DiscordTimeoutAction,
-    DiscordActionType,
-)
-from moderator.action.setting import ActionSettings
+from moderator.action.base import SYSTEM_REQUESTER
+from moderator.action.discord import DiscordAction, DiscordActionType
+from moderator.action.setting import ActionSettings, requires_approval
 from moderator.agent.discord import evaluate_discord_message
 from moderator.service.base import BaseModeratorService
 from moderator.conversation.discord import MinifiedDiscordMessage
 from moderator.conversation.manager import ConversationManager
-from moderator.event import ModeratorActionEvent
+from moderator.event import DiscordActionRequestedEvent
 
 
 class DiscordModeratorService(BaseModeratorService):
@@ -85,7 +79,7 @@ class DiscordModeratorService(BaseModeratorService):
         )
 
         if evaluation.action is not None:
-            await self.execute_action(evaluation.action, message)
+            await self.request_action(evaluation.action, message)
 
     async def _get_message_conversation(
         self, message: discord.Message
@@ -141,34 +135,24 @@ class DiscordModeratorService(BaseModeratorService):
 
         return sorted(buffer.values(), key=lambda msg: msg.created_at)
 
-    async def execute_action(
+    async def request_action(
         self, action: DiscordAction, message: discord.Message
     ) -> None:
-        event = ModeratorActionEvent(
-            moderator_id=self._id, action=action, message_id=message.id
+        """Requests execution of ``action`` against ``message``.
+
+        The runtime never performs actions itself: ActionEventConsumer executes
+        them, or holds them for approval when the action settings require it.
+        """
+        event = DiscordActionRequestedEvent(
+            moderator_id=self._id,
+            action=action,
+            guild_id=message.guild.id,
+            channel_id=message.channel.id,
+            message_id=message.id,
+            requester=SYSTEM_REQUESTER,
+            requires_approval=requires_approval(action.type, self._action_configs),
         )
         async with get_db_session() as db_sess:
             await self._event_publisher.publish(
                 event, KAFKA_MODERATOR_ACTIONS_TOPIC, db_sess
             )
-
-        if self._action_configs and (
-            action.type not in self._action_configs
-            or self._action_configs[action.type].requires_approval
-        ):
-            self._logger.warning(
-                f"Lack permission for action type {action.type} for message {message.id}"
-            )
-            return
-
-        if action.type == DiscordActionType.REPLY:
-            _action: DiscordReplyAction = action  # type: ignore
-            await message.reply(_action.content)
-        elif action.type == DiscordActionType.TIMEOUT:
-            _action: DiscordTimeoutAction = action  # type: ignore
-            timeout_until = get_datetime() + timedelta(seconds=_action.duration)
-            await message.author.timeout(timeout_until)
-        elif action.type == DiscordActionType.KICK:
-            await message.guild.kick(message.author)
-        else:
-            raise ValueError(f"Unknown action type: {action.type}")
