@@ -19,6 +19,7 @@ if config.config_file_name is not None:
 from auth.model import *
 from core.db.model import Base
 from event.model import *
+from moderator.action.model import *
 from moderator.model import *
 from user.model import *
 

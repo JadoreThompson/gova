@@ -40,3 +40,8 @@ class Moderator(Base):
             name="ck_moderators_community_policy_not_empty",
         ),
     )
+
+
+# Ensure action models are registered on Base.metadata when moderator models are
+# imported (Alembic autogenerate and the test harness rely on this).
+from moderator.action.model import ModeratorAction, ModeratorActionAudit  # noqa: E402,F401
