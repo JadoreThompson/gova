@@ -53,6 +53,9 @@ KAFKA_TWITCH_EVENTS_TOPIC = os.environ.get("KAFKA_TWITCH_EVENTS_TOPIC", "twitch_
 KAFKA_TWITCH_EVENTS_GROUP_ID = os.environ.get(
     "KAFKA_TWITCH_EVENTS_GROUP_ID", "twitch-events-consumer"
 )
+KAFKA_DISCORD_EVENTS_TOPIC = os.environ.get(
+    "KAFKA_DISCORD_EVENTS_TOPIC", "discord_events"
+)
 
 
 # Redis
