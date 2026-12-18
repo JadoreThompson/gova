@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -13,6 +14,7 @@ class FakeDiscordClient:
     def __init__(self) -> None:
         self.handlers = {}
         self.start = AsyncMock()
+        self.user = SimpleNamespace(id=1)
 
     def event(self, func):
         self.handlers[func.__name__] = func

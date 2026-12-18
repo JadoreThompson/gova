@@ -56,3 +56,15 @@ async def test_on_message_ignores_direct_message(pipeline, discord_client, event
     await discord_client.on_message(message)
 
     event_publisher.publish_channel_message.assert_not_awaited()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_on_message_ignores_own_messages(pipeline, discord_client, event_publisher):
+    message = MagicMock(spec=discord.Message)
+    message.guild = MagicMock(spec=discord.Guild)
+    message.author = MagicMock(spec=discord.Member)
+    message.author.id = discord_client.user.id
+
+    await discord_client.on_message(message)
+
+    event_publisher.publish_channel_message.assert_not_awaited()

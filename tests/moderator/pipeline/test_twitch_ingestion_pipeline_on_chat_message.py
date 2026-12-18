@@ -13,12 +13,13 @@ class FakeTwitchClient:
     def __init__(self) -> None:
         self.listeners = {}
         self.start = AsyncMock()
+        self.bot_id = "bot-1"
 
     def add_listener(self, listener, *, event=None):
         self.listeners[event] = listener
 
 
-def _make_chat_message(*, reply=None):
+def _make_chat_message(*, reply=None, chatter_id="chatter-1"):
     timestamp = datetime(2026, 1, 2, tzinfo=UTC)
     return SimpleNamespace(
         id="message-1",
@@ -26,7 +27,7 @@ def _make_chat_message(*, reply=None):
         timestamp=timestamp,
         broadcaster=SimpleNamespace(id="broadcaster-1", name="streamer"),
         chatter=SimpleNamespace(
-            id="chatter-1",
+            id=chatter_id,
             name="alice",
             display_name="Alice",
         ),
@@ -85,3 +86,20 @@ async def test_on_chat_message_includes_reply_parent():
 
     published = event_publisher.publish_channel_message.await_args.args[0]
     assert published.metadata["reply_to_message_id"] == "parent-1"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_on_chat_message_ignores_bot_messages():
+    client = FakeTwitchClient()
+    event_publisher = MagicMock()
+    event_publisher.publish_channel_message = AsyncMock()
+    pipeline = TwitchIngestionPipeline(
+        client=client,
+        event_publisher=event_publisher
+    )
+    await pipeline.run()
+    on_chat_message = client.listeners["event_message"]
+
+    await on_chat_message(_make_chat_message(chatter_id=client.bot_id))
+
+    event_publisher.publish_channel_message.assert_not_awaited()
