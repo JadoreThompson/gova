@@ -132,8 +132,11 @@ def get_platform_connection_service(
     twitch_service: TwitchConnectionService = Depends(
         get_twitch_connection_service
     ),
+    event_publisher: EventPublisher = Depends(get_event_publisher),
 ) -> PlatformConnectionService:
-    return PlatformConnectionService(discord_service, twitch_service)
+    return PlatformConnectionService(
+        discord_service, twitch_service, event_publisher
+    )
 
 
 async def depends_jwt(req: Request) -> JWTPayload:
