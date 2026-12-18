@@ -62,7 +62,6 @@ class ModeratorAction(Base):
         sa.UUID(as_uuid=True),
         sa.ForeignKey("moderators.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
     platform: Mapped[ModeratorPlatform] = mapped_column(sa.String, nullable=False)
     type: Mapped[str] = mapped_column(sa.String, nullable=False)
@@ -76,6 +75,15 @@ class ModeratorAction(Base):
     attempts: Mapped[int] = mapped_column(sa.Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = datetime_tz()
     updated_at: Mapped[datetime] = datetime_tz()
+
+    __table_args__ = (
+        sa.Index(
+            "ix_moderator_actions_moderator_id_created_at_status",
+            "moderator_id",
+            "created_at",
+            "status",
+        ),
+    )
 
 
 class ModeratorActionAuditLog(Base):
