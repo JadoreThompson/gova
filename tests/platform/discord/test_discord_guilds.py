@@ -80,7 +80,11 @@ async def test_discord_guilds_returns_only_owned_guilds(
         response = await client.get("/api/v1/discord/guilds")
 
     assert response.status_code == 200
-    assert response.json() == [
+    body = response.json()
+    assert body["page"] == 1
+    assert body["size"] == 2
+    assert body["has_next"] is False
+    assert body["data"] == [
         {
             "id": "1",
             "name": "Alpha Gaming",
@@ -133,13 +137,58 @@ async def test_discord_guilds_searches_owned_guilds(
         )
 
     assert owned_match.status_code == 200
-    assert [g["id"] for g in owned_match.json()] == ["1"]
+    assert [g["id"] for g in owned_match.json()["data"]] == ["1"]
     assert non_owned_match.status_code == 200
-    assert non_owned_match.json() == []
+    assert non_owned_match.json()["data"] == []
     assert partial_match.status_code == 200
-    assert [g["id"] for g in partial_match.json()] == ["3"]
+    assert [g["id"] for g in partial_match.json()["data"]] == ["3"]
     assert no_match.status_code == 200
-    assert no_match.json() == []
+    assert no_match.json()["data"] == []
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_discord_guilds_paginates_owned_guilds(
+    create_user, override_discord_dependencies
+):
+    user_id = create_user()
+    await create_discord_token(user_id)
+
+    def handler(method, url, kwargs):
+        return FakeResponse(json_data=_guilds())
+
+    override_discord_dependencies(user_id, make_discord_service(handler))
+
+    async with _client() as client:
+        first = await client.get(
+            "/api/v1/discord/guilds", params={"limit": 1}
+        )
+        second = await client.get(
+            "/api/v1/discord/guilds", params={"page": 2, "limit": 1}
+        )
+        third = await client.get(
+            "/api/v1/discord/guilds", params={"page": 3, "limit": 1}
+        )
+
+    assert first.status_code == 200
+    first_body = first.json()
+    assert first_body["page"] == 1
+    assert first_body["size"] == 1
+    assert first_body["has_next"] is True
+    assert [g["id"] for g in first_body["data"]] == ["1"]
+
+    assert second.status_code == 200
+    second_body = second.json()
+    assert second_body["page"] == 2
+    assert second_body["size"] == 1
+    assert second_body["has_next"] is False
+    assert [g["id"] for g in second_body["data"]] == ["3"]
+
+    assert third.status_code == 200
+    third_body = third.json()
+    assert third_body["page"] == 3
+    assert third_body["size"] == 0
+    assert third_body["has_next"] is False
+    assert third_body["data"] == []
 
 
 @pytest.mark.asyncio(loop_scope="session")

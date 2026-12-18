@@ -90,7 +90,9 @@ class DiscordConnectionService:
         db_sess: AsyncSession,
         *,
         search: str | None = None,
-    ) -> list[DiscordGuildResponse]:
+        page: int = 1,
+        limit: int = 50,
+    ) -> tuple[list[DiscordGuildResponse], bool]:
         token = await self._get_valid_token(user_id, db_sess, scope="guilds")
         raw_guilds = await self._auth_service.fetch_guilds(token.token)
         guilds = [
@@ -115,4 +117,6 @@ class DiscordConnectionService:
                     guild for guild in guilds if needle in guild.name.casefold()
                 ]
 
-        return guilds
+        start = (page - 1) * limit
+        end = start + limit
+        return guilds[start:end], len(guilds) > end
