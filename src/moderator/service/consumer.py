@@ -6,7 +6,10 @@ from pydantic import ValidationError
 
 from core.db.session import get_db_session
 from event.publisher import EventPublisher
+from moderator.action.discord import DiscordActionType
 from moderator.adapter.base import PlatformAdapter
+from moderator.action.setting import ActionSettings
+from moderator.action.twitch import TwitchActionType
 from moderator.service.base import BaseModeratorService
 from moderator.conversation.manager import ConversationManager
 from moderator.enums import ModeratorPlatform
@@ -55,9 +58,7 @@ class ChannelMessageConsumer:
     def interval(self) -> float:
         return self._interval
 
-    async def load_moderators_for_messages(
-        self, messages: list[ChannelMessage]
-    ) -> int:
+    async def load_moderators_for_messages(self, messages: list[ChannelMessage]) -> int:
         missing: list[tuple[ModeratorPlatform, str]] = []
         seen: set[tuple[ModeratorPlatform, str]] = set()
         for message in messages:
@@ -95,9 +96,7 @@ class ChannelMessageConsumer:
 
         return loaded
 
-    def _create_moderator(
-        self, moderator: ModeratorResponse
-    ) -> BaseModeratorService:
+    def _create_moderator(self, moderator: ModeratorResponse) -> BaseModeratorService:
         if moderator.platform == ModeratorPlatform.DISCORD:
             return DiscordModeratorService(
                 id=moderator.id,
@@ -105,6 +104,7 @@ class ChannelMessageConsumer:
                 guild_id=int(moderator.platform_community_id),
                 policy=moderator.community_policy,
                 event_publisher=self._event_publisher,
+                action_configs=self._build_action_config(moderator),
             )
         if moderator.platform == ModeratorPlatform.TWITCH:
             return TwitchModeratorService(
@@ -112,8 +112,20 @@ class ChannelMessageConsumer:
                 channel_id=moderator.platform_community_id,
                 policy=moderator.community_policy,
                 event_publisher=self._event_publisher,
+                action_configs=self._build_action_config(moderator),
             )
         raise ValueError(f"Unsupported platform: {moderator.platform}")
+
+    def _build_action_config(self, moderator: ModeratorResponse) -> dict:
+        action_type_cls = (
+            DiscordActionType
+            if moderator.platform == ModeratorPlatform.DISCORD
+            else TwitchActionType
+        )
+        return {
+            action_type_cls(action_type): ActionSettings(**config)
+            for action_type, config in moderator.action_config.items()
+        }
 
     async def handle_message(self, message: ChannelMessage) -> None:
         try:
