@@ -175,12 +175,14 @@ refresh token. If a refresh fails, the API returns `401` with code
 `PLATFORM_RECONNECT_REQUIRED` so the client can restart OAuth. Missing
 connections return `404` with code `PLATFORM_NOT_CONNECTED`.
 
-| Endpoint                     | Description                                                                                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/discord/me`     | Live Discord profile for the connected account (`id`, `username`, `avatar`).                                                                                                                      |
-| `GET /api/v1/discord/guilds` | Guilds the connected Discord account owns, in the paginated envelope. Supports optional `search` for a case-insensitive name match across all owned guilds, plus `page` and `limit`. |
-| `GET /api/v1/twitch/me`      | Live Twitch profile (`id`, `display_name`, `created_at`) for the connected account from Helix `/users`.                                                                                           |
-| `GET /api/v1/me`             | User profile with a live-fetched `connections` list. Each entry contains `platform`, `platform_user_id`, `avatar`, and `username`. Platforms whose profile fetch fails are omitted from the list. |
+| Endpoint                            | Description                                                                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/discord/me`            | Live Discord profile for the connected account (`id`, `username`, `avatar`).                                                                                                                      |
+| `DELETE /api/v1/discord/me`         | Removes the user's stored Discord platform token(s) and emits a `connection_removed` event to `KAFKA_DISCORD_EVENTS_TOPIC` through the outbox in the same transaction. Returns `204`; `404` if not connected. |
+| `GET /api/v1/discord/guilds`        | Guilds the connected Discord account owns, in the paginated envelope. Supports optional `search` for a case-insensitive name match across all owned guilds, plus `page` and `limit`. |
+| `GET /api/v1/twitch/me`             | Live Twitch profile (`id`, `display_name`, `created_at`) for the connected account from Helix `/users`.                                                                                           |
+| `DELETE /api/v1/twitch/me`          | Removes the user's stored Twitch platform token(s) and emits a Twitch subscription cancel-requested event to `KAFKA_TWITCH_EVENTS_TOPIC` through the outbox in the same transaction. Returns `204`; `404` if not connected. |
+| `GET /api/v1/me`                    | User profile with a live-fetched `connections` list. Each entry contains `platform`, `platform_user_id`, `avatar`, and `username`. Platforms whose profile fetch fails are omitted from the list. |
 
 Configure `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI`,
 and `DISCORD_BOT_REDIRECT_URI` in `.env`. The redirect URIs registered in the
