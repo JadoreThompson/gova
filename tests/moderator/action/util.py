@@ -88,6 +88,12 @@ async def set_status(action_id: uuid.UUID, status: ModeratorActionStatus) -> Non
         action.status = status
 
 
+async def set_created_at(action_id: uuid.UUID, created_at) -> None:
+    async with get_db_session() as db_sess:
+        action = await db_sess.get(ModeratorAction, action_id)
+        action.created_at = created_at
+
+
 async def get_row(action_id: uuid.UUID) -> ModeratorAction | None:
     async with get_db_session() as db_sess:
         return await db_sess.get(ModeratorAction, action_id)

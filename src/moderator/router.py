@@ -22,9 +22,11 @@ from event.kafka import AIOKafkaConsumerFactory
 from moderator.enums import ModeratorActionStatus, ModeratorPlatform
 from moderator.exception import ModeratorNotFoundException
 from moderator.schema import (
+    ModeratorActionDailyStatsResponse,
     ModeratorActionDecision,
     ModeratorActionDetailResponse,
     ModeratorActionResponse,
+    ModeratorActionStatsResponse,
     ModeratorCreate,
     ModeratorPolicyUpdate,
     ModeratorResponse,
@@ -162,6 +164,31 @@ async def list_moderator_actions(
         id, jwt.sub, db_sess, status=status, page=page, limit=limit
     )
     return actions
+
+
+@router.get(
+    "/{id}/actions/stats", response_model=ModeratorActionStatsResponse
+)
+async def get_moderator_action_stats(
+    id: uuid.UUID,
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: ModeratorActionService = Depends(get_moderator_action_service),
+):
+    return await service.stats(id, jwt.sub, db_sess)
+
+
+@router.get(
+    "/{id}/actions/stats/daily",
+    response_model=list[ModeratorActionDailyStatsResponse],
+)
+async def get_moderator_action_daily_stats(
+    id: uuid.UUID,
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: ModeratorActionService = Depends(get_moderator_action_service),
+):
+    return await service.daily_stats(id, jwt.sub, db_sess)
 
 
 @router.get(

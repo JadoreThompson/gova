@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Sequence
+from datetime import UTC, date, datetime, time, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -19,8 +20,10 @@ from moderator.exception import (
 from moderator.model import Moderator, ModeratorAction
 from moderator.schema import (
     ModeratorActionAuditLogCreate,
+    ModeratorActionDailyStatsResponse,
     ModeratorActionDetailResponse,
     ModeratorActionResponse,
+    ModeratorActionStatsResponse,
 )
 from moderator.service.audit import ModeratorActionAuditService
 from moderator.service.moderator import ModeratorService
@@ -70,6 +73,99 @@ class ModeratorActionService:
         return [
             ModeratorActionResponse.from_model(action) for action in actions[:limit]
         ], has_next
+
+    async def stats(
+        self,
+        moderator_id: uuid.UUID,
+        user_id: uuid.UUID,
+        db_sess: AsyncSession,
+    ) -> ModeratorActionStatsResponse:
+        """Action counts for a moderator, grouped by status and type."""
+        await self._moderator_service.get(moderator_id, user_id, db_sess)
+
+        by_status = {status.value: 0 for status in ModeratorActionStatus}
+        status_rows = await db_sess.execute(
+            sa.select(ModeratorAction.status, sa.func.count())
+            .where(ModeratorAction.moderator_id == moderator_id)
+            .group_by(ModeratorAction.status)
+        )
+        for status, count in status_rows:
+            by_status[ModeratorActionStatus(status).value] = count
+
+        type_rows = await db_sess.execute(
+            sa.select(ModeratorAction.type, sa.func.count())
+            .where(ModeratorAction.moderator_id == moderator_id)
+            .group_by(ModeratorAction.type)
+            .order_by(ModeratorAction.type)
+        )
+        by_type = {action_type: count for action_type, count in type_rows}
+        return ModeratorActionStatsResponse(
+            total=sum(by_status.values()),
+            by_status=by_status,
+            by_type=by_type,
+        )
+
+    async def daily_stats(
+        self,
+        moderator_id: uuid.UUID,
+        user_id: uuid.UUID,
+        db_sess: AsyncSession,
+        *,
+        days: int = 7,
+        now: datetime | None = None,
+    ) -> list[ModeratorActionDailyStatsResponse]:
+        """Daily action counts by status for the last ``days`` UTC days.
+
+        One point is returned per calendar day, oldest first, including days
+        with no actions.
+        """
+        if days < 1:
+            raise ValueError("days must be greater than zero")
+        await self._moderator_service.get(moderator_id, user_id, db_sess)
+
+        now = now or get_datetime()
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
+        else:
+            now = now.astimezone(UTC)
+        end_date = now.date()
+        start_date = end_date - timedelta(days=days - 1)
+        start_dt = datetime.combine(start_date, time.min, tzinfo=UTC)
+        end_dt = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=UTC)
+
+        day_expr = sa.cast(
+            sa.func.timezone("UTC", ModeratorAction.created_at), sa.Date
+        )
+        rows = await db_sess.execute(
+            sa.select(day_expr, ModeratorAction.status, sa.func.count())
+            .where(
+                ModeratorAction.moderator_id == moderator_id,
+                ModeratorAction.created_at >= start_dt,
+                ModeratorAction.created_at < end_dt,
+            )
+            .group_by(day_expr, ModeratorAction.status)
+        )
+
+        counts_by_day: dict[date, dict[str, int]] = {
+            start_date + timedelta(days=offset): {
+                status.value: 0 for status in ModeratorActionStatus
+            }
+            for offset in range(days)
+        }
+        for day, status, count in rows:
+            if isinstance(day, datetime):
+                day = day.date()
+            if day in counts_by_day:
+                counts_by_day[day][ModeratorActionStatus(status).value] = count
+
+        return [
+            ModeratorActionDailyStatsResponse(
+                date=day,
+                total=sum(counts.values()),
+                by_status=counts,
+            )
+            for day, counts in counts_by_day.items()
+        ]
 
     async def get(
         self,

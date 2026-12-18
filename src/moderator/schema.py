@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -133,3 +133,19 @@ class ModeratorActionDetailResponse(ModeratorActionResponse):
 
 class ModeratorActionDecision(BaseModel):
     action_id: uuid.UUID
+
+
+class ModeratorActionStatsResponse(BaseModel):
+    """Action counts for a moderator, grouped by status and action type."""
+
+    total: int
+    by_status: dict[str, int]
+    by_type: dict[str, int]
+
+
+class ModeratorActionDailyStatsResponse(BaseModel):
+    """One day's action counts, broken down by status."""
+
+    date: date
+    total: int
+    by_status: dict[str, int]
