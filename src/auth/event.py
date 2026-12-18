@@ -27,6 +27,24 @@ class TwitchSubscriptionCancelRequestedEvent(BaseModel):
     timestamp: datetime = Field(default_factory=get_datetime)
 
 
+class DiscordEventType(str, Enum):
+    CONNECTION_REMOVED = "connection_removed"
+
+
+class DiscordConnectionRemovedEvent(BaseModel):
+    type: Literal[DiscordEventType.CONNECTION_REMOVED] = (
+        DiscordEventType.CONNECTION_REMOVED
+    )
+    user_id: uuid.UUID
+    platform_token_id: uuid.UUID
+    platform_user_id: str | None = None
+    platform_login: str | None = None
+    timestamp: datetime = Field(default_factory=get_datetime)
+
+
+DiscordDisconnectedEvent = DiscordConnectionRemovedEvent
+
+
 TwitchSubscriptionEvent = Annotated[
     TwitchSubscriptionRequestedEvent | TwitchSubscriptionCancelRequestedEvent,
     Field(discriminator="type"),
