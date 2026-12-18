@@ -72,6 +72,8 @@ class DiscordIngestionPipeline(IngestionPipeline):
             """
             if message.guild is None:
                 return
+            if message.author.id == self._client.user.id:
+                return
 
             channel_message = ChannelMessage.from_discord_message(message)
             await self._event_publisher.publish_channel_message(channel_message)
