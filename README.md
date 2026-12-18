@@ -105,12 +105,14 @@ Action status moves through `pending`, `awaiting_approval`, `approved`,
 `rejected`, `complete` and `failed`. Actions whose settings require approval
 wait in `awaiting_approval` until a user decides:
 
-| Endpoint | Description |
-| --- | --- |
-| `GET /api/v1/moderators/{id}/action` | The moderator's actions, newest first. Optional `status`, `page` and `limit`. |
-| `GET /api/v1/moderators/{id}/action/{action_id}` | One action with its audit trail. |
-| `POST /api/v1/moderators/{id}/actions/approve` | Body `{"action_id": "..."}`. Audits the approval, marks the action `approved` and requests its execution with the JWT user as requester. |
-| `POST /api/v1/moderators/{id}/actions/reject` | Body `{"action_id": "..."}`. Audits the rejection and marks the action `rejected`; it is never executed. |
+| Endpoint                                          | Description                                                                                                                              |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/moderators/{id}/action`              | The moderator's actions, newest first. Optional `status`, `page` and `limit`.                                                            |
+| `GET /api/v1/moderators/{id}/action/{action_id}`  | One action with its audit trail.                                                                                                         |
+| `GET /api/v1/moderators/{id}/actions/stats`       | Action counts for the moderator, grouped by status (`by_status`) and action type (`by_type`).                                            |
+| `GET /api/v1/moderators/{id}/actions/stats/daily` | Bar-chart data for the past seven UTC days, each point carrying `date`, `total` and per-status counts.                                   |
+| `POST /api/v1/moderators/{id}/actions/approve`    | Body `{"action_id": "..."}`. Audits the approval, marks the action `approved` and requests its execution with the JWT user as requester. |
+| `POST /api/v1/moderators/{id}/actions/reject`     | Body `{"action_id": "..."}`. Audits the rejection and marks the action `rejected`; it is never executed.                                 |
 
 Approving or rejecting an action that is not awaiting approval returns `409`.
 
@@ -127,10 +129,10 @@ The frontend receives Discord's redirect and then calls one of two authenticated
 callback endpoints with the authorization code in the JSON body (cookie JWT
 required):
 
-| Flow | Endpoint | Required scopes | Redirect URI |
-| --- | --- | --- | --- |
-| User connection | `POST /api/v1/auth/discord/oauth` | `identify`, `guilds` | `DISCORD_REDIRECT_URI` (e.g. `http://localhost:5173/auth/discord/oauth?type=user`) |
-| Bot installation | `POST /api/v1/auth/discord/oauth/bot` | `bot` | `DISCORD_BOT_REDIRECT_URI` (e.g. `http://localhost:5173/auth/discord/oauth?type=bot`) |
+| Flow             | Endpoint                              | Required scopes      | Redirect URI                                                                          |
+| ---------------- | ------------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
+| User connection  | `POST /api/v1/auth/discord/oauth`     | `identify`, `guilds` | `DISCORD_REDIRECT_URI` (e.g. `http://localhost:5173/auth/discord/oauth?type=user`)    |
+| Bot installation | `POST /api/v1/auth/discord/oauth/bot` | `bot`                | `DISCORD_BOT_REDIRECT_URI` (e.g. `http://localhost:5173/auth/discord/oauth?type=bot`) |
 
 Both endpoints accept a JSON body and return `204` on success. The user endpoint
 expects `{"code": "..."}`; the bot endpoint expects
@@ -154,12 +156,12 @@ refresh token. If a refresh fails, the API returns `401` with code
 `PLATFORM_RECONNECT_REQUIRED` so the client can restart OAuth. Missing
 connections return `404` with code `PLATFORM_NOT_CONNECTED`.
 
-| Endpoint | Description |
-| --- | --- |
-| `GET /api/v1/discord/me` | Live Discord profile for the connected account (`id`, `username`, `avatar`). |
-| `GET /api/v1/discord/guilds` | Guilds the connected Discord account owns. Supports optional `search` for a case-insensitive name match across all owned guilds. |
-| `GET /api/v1/twitch/me` | Live Twitch profile (`id`, `display_name`, `created_at`) for the connected account from Helix `/users`. |
-| `GET /api/v1/me` | User profile with a live-fetched `connections` list. Each entry contains `platform`, `platform_user_id`, `avatar`, and `username`. Platforms whose profile fetch fails are omitted from the list. |
+| Endpoint                     | Description                                                                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/discord/me`     | Live Discord profile for the connected account (`id`, `username`, `avatar`).                                                                                                                      |
+| `GET /api/v1/discord/guilds` | Guilds the connected Discord account owns. Supports optional `search` for a case-insensitive name match across all owned guilds.                                                                  |
+| `GET /api/v1/twitch/me`      | Live Twitch profile (`id`, `display_name`, `created_at`) for the connected account from Helix `/users`.                                                                                           |
+| `GET /api/v1/me`             | User profile with a live-fetched `connections` list. Each entry contains `platform`, `platform_user_id`, `avatar`, and `username`. Platforms whose profile fetch fails are omitted from the list. |
 
 Configure `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI`,
 and `DISCORD_BOT_REDIRECT_URI` in `.env`. The redirect URIs registered in the
