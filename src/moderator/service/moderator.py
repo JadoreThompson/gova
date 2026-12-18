@@ -182,6 +182,8 @@ class ModeratorService:
             ModeratorResponse.from_model(moderator) for moderator in moderators[:limit]
         ], has_next
 
+    # TODO: Emit update event to be consumed by moderator runtime for action config
+    # changes to effect
     async def update(
         self,
         id: uuid.UUID,
@@ -234,6 +236,8 @@ class ModeratorService:
         )
         return ModeratorResponse.from_model(moderator)
 
+    # TODO: Emit a delete event to be consumed by moderator runtime to remove it 
+    # from the registry. Removing unncessary processing
     async def delete(
         self, id: uuid.UUID, user_id: uuid.UUID, db_sess: AsyncSession
     ) -> None:
