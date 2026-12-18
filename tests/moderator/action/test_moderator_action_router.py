@@ -79,11 +79,59 @@ async def test_list_actions_returns_the_moderators_actions(
         )
 
     assert rsp.status_code == 200
-    assert {item["id"] for item in rsp.json()} == {
+    body = rsp.json()
+    assert body["page"] == 1
+    assert body["size"] == 2
+    assert body["has_next"] is False
+    assert {item["id"] for item in body["data"]} == {
         str(event.action.id) for event in events
     }
-    assert [item["id"] for item in filtered.json()] == [str(events[1].action.id)]
-    assert filtered.json()[0]["context"] == events[1].execution_context()
+    filtered_body = filtered.json()
+    assert filtered_body["page"] == 1
+    assert filtered_body["size"] == 1
+    assert filtered_body["has_next"] is False
+    assert [item["id"] for item in filtered_body["data"]] == [
+        str(events[1].action.id)
+    ]
+    assert filtered_body["data"][0]["context"] == events[1].execution_context()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_list_actions_paginates(moderator_service, create_user):
+    user_id, moderator, events = await _setup(
+        moderator_service,
+        create_user,
+        ModeratorActionStatus.PENDING,
+        ModeratorActionStatus.PENDING,
+        ModeratorActionStatus.PENDING,
+    )
+
+    async with await _client(user_id) as client:
+        first = await client.get(
+            _url(moderator.id, "/action"), params={"page": 1, "limit": 2}
+        )
+        second = await client.get(
+            _url(moderator.id, "/action"), params={"page": 2, "limit": 2}
+        )
+
+    assert first.status_code == 200
+    first_body = first.json()
+    assert first_body["page"] == 1
+    assert first_body["size"] == 2
+    assert first_body["has_next"] is True
+    assert len(first_body["data"]) == 2
+
+    assert second.status_code == 200
+    second_body = second.json()
+    assert second_body["page"] == 2
+    assert second_body["size"] == 1
+    assert second_body["has_next"] is False
+    assert len(second_body["data"]) == 1
+
+    listed_ids = {
+        item["id"] for item in first_body["data"] + second_body["data"]
+    }
+    assert listed_ids == {str(event.action.id) for event in events}
 
 
 @pytest.mark.asyncio(loop_scope="session")

@@ -156,7 +156,9 @@ async def ping_moderator(
     await service.ping(id, jwt.sub, db_sess)
 
 
-@router.get("/{id}/action", response_model=list[ModeratorActionResponse])
+@router.get(
+    "/{id}/action", response_model=PaginatedResponse[ModeratorActionResponse]
+)
 async def list_moderator_actions(
     id: uuid.UUID,
     status: ModeratorActionStatus | None = Query(None),
@@ -166,10 +168,15 @@ async def list_moderator_actions(
     db_sess: AsyncSession = Depends(get_db_session_dep),
     service: ModeratorActionService = Depends(get_moderator_action_service),
 ):
-    actions, _ = await service.list(
+    actions, has_next = await service.list(
         id, jwt.sub, db_sess, status=status, page=page, limit=limit
     )
-    return actions
+    return PaginatedResponse[ModeratorActionResponse](
+        page=page,
+        size=len(actions),
+        has_next=has_next,
+        data=actions,
+    )
 
 
 @router.get(
