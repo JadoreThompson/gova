@@ -18,6 +18,7 @@ from config import (
     KAFKA_MODERATOR_EVENTS_TOPIC,
 )
 from core.db.session import get_db_session_dep
+from core.schema import PaginatedResponse
 from event.kafka import AIOKafkaConsumerFactory
 from moderator.enums import ModeratorActionStatus, ModeratorPlatform
 from moderator.exception import ModeratorNotFoundException
@@ -65,7 +66,7 @@ async def get_moderator(
     return moderator
 
 
-@router.get("/", response_model=list[ModeratorResponse])
+@router.get("/", response_model=PaginatedResponse[ModeratorResponse])
 async def list_moderators(
     platform: ModeratorPlatform | None = Query(None),
     platform_community_id: str | None = Query(None),
@@ -75,7 +76,7 @@ async def list_moderators(
     db_sess: AsyncSession = Depends(get_db_session_dep),
     service: ModeratorService = Depends(get_moderator_service),
 ):
-    moderators, _ = await service.list(
+    moderators, has_next = await service.list(
         jwt.sub,
         db_sess,
         platform=platform,
@@ -83,7 +84,12 @@ async def list_moderators(
         page=page,
         limit=limit,
     )
-    return moderators
+    return PaginatedResponse[ModeratorResponse](
+        page=page,
+        size=len(moderators),
+        has_next=has_next,
+        data=moderators,
+    )
 
 
 @router.patch("/{id}", response_model=ModeratorResponse)
