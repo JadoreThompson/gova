@@ -17,7 +17,7 @@ from moderator.registry import ModeratorRegistry
 from moderator.service.manager import ModeratorManagerService
 from moderator.service.moderator import ModeratorService
 from moderator.worker.worker import ModeratorWorker
-from social_media.twitch.client import TwitchClientFactory
+from platform.twitch.client import TwitchClientFactory
 
 PLATFORM_CHOICES = click.Choice(
     [platform.value for platform in ModeratorPlatform], case_sensitive=False

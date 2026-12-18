@@ -21,7 +21,7 @@ from moderator.service.action import ModeratorActionService
 from moderator.service.action_consumer import ActionEventConsumer
 from moderator.service.audit import ModeratorActionAuditService
 from moderator.service.moderator import ModeratorService
-from social_media.twitch.client import TwitchClientFactory
+from platform.twitch.client import TwitchClientFactory
 
 
 async def _run_action_consumer(batch_size: int, interval: float) -> None:
