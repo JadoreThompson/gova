@@ -90,6 +90,25 @@ uv run src/main.py outbox --interval 5 --batch-size 100
 uv run src/main.py twitch consumer --interval 5 --batch-size 100
 ```
 
+## Pagination
+
+List endpoints return a paginated envelope instead of a bare list:
+
+```json
+{
+  "page": 1,
+  "size": 50,
+  "has_next": false,
+  "data": []
+}
+```
+
+`page` is the requested 1-based page, `size` is the number of items in `data`,
+and `has_next` is `true` when another page exists. `GET /api/v1/moderators/`,
+`GET /api/v1/moderators/{id}/action`, and `GET /api/v1/discord/guilds` accept
+`page` and `limit` (1-100, default 50). `GET /api/v1/moderators/{id}/actions/stats/daily`
+returns its seven-day series as a single page (`page=1`, `has_next=false`).
+
 ## Moderator actions
 
 Moderators never act on a platform directly. When the agent picks an action,
@@ -107,10 +126,10 @@ wait in `awaiting_approval` until a user decides:
 
 | Endpoint                                          | Description                                                                                                                              |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/moderators/{id}/action`              | The moderator's actions, newest first. Optional `status`, `page` and `limit`.                                                            |
+| `GET /api/v1/moderators/{id}/action`              | The moderator's actions, newest first, in the paginated envelope. Optional `status`, `page` and `limit`.                                  |
 | `GET /api/v1/moderators/{id}/action/{action_id}`  | One action with its audit trail.                                                                                                         |
 | `GET /api/v1/moderators/{id}/actions/stats`       | Action counts for the moderator, grouped by status (`by_status`) and action type (`by_type`).                                            |
-| `GET /api/v1/moderators/{id}/actions/stats/daily` | Bar-chart data for the past seven UTC days, each point carrying `date`, `total` and per-status counts.                                   |
+| `GET /api/v1/moderators/{id}/actions/stats/daily` | Single-page paginated envelope with bar-chart data for the past seven UTC days; each point carries `date`, `total` and per-status counts. |
 | `POST /api/v1/moderators/{id}/actions/approve`    | Body `{"action_id": "..."}`. Audits the approval, marks the action `approved` and requests its execution with the JWT user as requester. |
 | `POST /api/v1/moderators/{id}/actions/reject`     | Body `{"action_id": "..."}`. Audits the rejection and marks the action `rejected`; it is never executed.                                 |
 
@@ -159,7 +178,7 @@ connections return `404` with code `PLATFORM_NOT_CONNECTED`.
 | Endpoint                     | Description                                                                                                                                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/discord/me`     | Live Discord profile for the connected account (`id`, `username`, `avatar`).                                                                                                                      |
-| `GET /api/v1/discord/guilds` | Guilds the connected Discord account owns. Supports optional `search` for a case-insensitive name match across all owned guilds.                                                                  |
+| `GET /api/v1/discord/guilds` | Guilds the connected Discord account owns, in the paginated envelope. Supports optional `search` for a case-insensitive name match across all owned guilds, plus `page` and `limit`. |
 | `GET /api/v1/twitch/me`      | Live Twitch profile (`id`, `display_name`, `created_at`) for the connected account from Helix `/users`.                                                                                           |
 | `GET /api/v1/me`             | User profile with a live-fetched `connections` list. Each entry contains `platform`, `platform_user_id`, `avatar`, and `username`. Platforms whose profile fetch fails are omitted from the list. |
 
