@@ -1,11 +1,17 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import depends_jwt, get_discord_connection_service
+from api.deps import (
+    depends_jwt,
+    get_discord_connection_service,
+    get_platform_connection_service,
+)
 from core.db.session import get_db_session_dep
 from core.schema import PaginatedResponse
+from moderator.enums import ModeratorPlatform
 from platform.discord.schema import DiscordGuildResponse, DiscordMeResponse
 from platform.discord.service import DiscordConnectionService
+from platform.service import PlatformConnectionService
 from security.jwt.schema import JWTPayload
 
 router = APIRouter(prefix="/api/v1/discord", tags=["Discord"])
@@ -18,6 +24,15 @@ async def get_discord_me(
     service: DiscordConnectionService = Depends(get_discord_connection_service),
 ):
     return await service.get_me(jwt.sub, db_sess)
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_discord_connection(
+    jwt: JWTPayload = Depends(depends_jwt),
+    db_sess: AsyncSession = Depends(get_db_session_dep),
+    service: PlatformConnectionService = Depends(get_platform_connection_service),
+):
+    await service.disconnect(jwt.sub, ModeratorPlatform.DISCORD, db_sess)
 
 
 @router.get("/guilds", response_model=PaginatedResponse[DiscordGuildResponse])
