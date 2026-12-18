@@ -36,5 +36,8 @@ class TwitchIngestionPipeline(IngestionPipeline):
         await self.handle_message(message)
 
     async def handle_message(self, message: twitchio.ChatMessage) -> None:
+        if message.chatter.id == self._client.bot_id:
+            return
+        
         channel_message = ChannelMessage.from_twitch_message(message)
         await self._event_publisher.publish_channel_message(channel_message)
