@@ -193,7 +193,7 @@ async def get_moderator_action_stats(
 
 @router.get(
     "/{id}/actions/stats/daily",
-    response_model=list[ModeratorActionDailyStatsResponse],
+    response_model=PaginatedResponse[ModeratorActionDailyStatsResponse],
 )
 async def get_moderator_action_daily_stats(
     id: uuid.UUID,
@@ -201,7 +201,13 @@ async def get_moderator_action_daily_stats(
     db_sess: AsyncSession = Depends(get_db_session_dep),
     service: ModeratorActionService = Depends(get_moderator_action_service),
 ):
-    return await service.daily_stats(id, jwt.sub, db_sess)
+    stats = await service.daily_stats(id, jwt.sub, db_sess)
+    return PaginatedResponse[ModeratorActionDailyStatsResponse](
+        page=1,
+        size=len(stats),
+        has_next=False,
+        data=stats,
+    )
 
 
 @router.get(

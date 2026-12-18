@@ -106,7 +106,11 @@ async def test_action_daily_stats_returns_the_past_week_by_status(
         rsp = await client.get(_url(moderator.id, "/actions/stats/daily"))
 
     assert rsp.status_code == 200
-    points = rsp.json()
+    body = rsp.json()
+    assert body["page"] == 1
+    assert body["size"] == 7
+    assert body["has_next"] is False
+    points = body["data"]
     assert [point["date"] for point in points] == [
         (today - timedelta(days=offset)).isoformat()
         for offset in range(6, -1, -1)
